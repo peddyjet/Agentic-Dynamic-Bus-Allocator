@@ -40,10 +40,10 @@ async def main():
     # environment and ground truths. If you are doing so, please ensure the buses you are referencing
     # are also inside additional_bus_specs.json
     cache_path = input("Enter path to cache file (leave blank if none): ")
-    if not cache_path.endswith(".adbas"):
+    if cache_path and not cache_path.endswith(".adbas"):
         cache_path += ".adbas"
     
-    if cache_path != ".adbas" and not os.path.isfile(cache_path):
+    if cache_path and not os.path.isfile(cache_path):
         print("Error: cache file not found. Continuing without cache.")
         cache_path = ""
     
@@ -66,7 +66,7 @@ async def main():
         input("Please type 'yes' if you want to save API responses to cache.zip for future runs: ").lower() == "yes":
     
         path = input("Enter directory to save cache to: ")
-        while path == "" or not os.path.isdir(os.path.dirname(path) or "."):
+        while not os.path.isdir(path):
             path = input("Error: enter directory to save cache to: ")
         
         name = national_operator_code + "_" + environment_factory._date.strftime("%Y%m%d") + ".adbas"
