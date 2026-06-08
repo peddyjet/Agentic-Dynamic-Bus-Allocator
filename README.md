@@ -1,8 +1,26 @@
 # Agentic Dynamic Bus Allocator (ADBAS)
 
+[![DOI](https://zenodo.org/badge/1145612520.svg)](https://doi.org/10.5281/zenodo.20601140)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![GitHub Stars](https://img.shields.io/github/stars/peddyjet/Agentic-Dynamic-Bus-Allocator?style=social)](https://github.com/peddyjet/Agentic-Dynamic-Bus-Allocator/stargazers)
+
 This is the repository regarding the Agentic DBA system, defined in "Agentic Artificial Intelligence applied to Dynamic Bus Allocation", by Katie Page, 2026 (submitted in part for BSc Computer Science at the University of Lincoln). The dissertation  is held internally by the university; however, it may be accessed on request by contacting me directly. The publicly available research paper for ADBAS is forthcoming.
 
 The bustimes\_importer system uses the BusTimes API, which retrieves data from the Bus Open Data Service (BODS), under the Open Government License (OGL)
+
+## Citation
+If you use ADBAS in your research, please cite:
+
+```bibtex
+@software{page2026adbas,
+  author    = {Katie Page},
+  title     = {Agentic Dynamic Bus Allocator (ADBAS)},
+  year      = {2026},
+  doi       = {10.5281/zenodo.20601140},
+  url       = {https://github.com/peddyjet/Agentic-Dynamic-Bus-Allocator}
+}
+```
 
 # Running the program
 To run the program, the following dependencies must be met:
