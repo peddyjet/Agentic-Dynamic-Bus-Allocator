@@ -1,6 +1,6 @@
-# Agentic Dynamic Bus Allocator
+# Agentic Dynamic Bus Allocator (ADBAS)
 
-This is the repository regarding the Agentic DBA system, defined in "Agentic Artificial Intelligence applied to Dynamic Bus Allocation", by Katie Page, 2026 (submitted in part for BSc Computer Science at the university of lincoln).
+This is the repository regarding the Agentic DBA system, defined in "Agentic Artificial Intelligence applied to Dynamic Bus Allocation", by Katie Page, 2026 (submitted in part for BSc Computer Science at the University of Lincoln). The dissertation  is held internally by the university; however, it may be accessed on request by contacting me directly. The publicly available research paper for ADBAS is forthcoming.
 
 The bustimes\_importer system uses the BusTimes API, which retrieves data from the Bus Open Data Service (BODS), under the Open Government License (OGL)
 
@@ -16,6 +16,8 @@ To run the program, the following dependencies must be met:
 - pydantic
 - qtawesome
 ```
+
+The full list can be found in `requirements.txt`, assuming a Microsoft Windows operating system.
 
 It is highly recommended that you run the project inside a python virtual environment (venv) to maintain consistency between dependency locations.
 
