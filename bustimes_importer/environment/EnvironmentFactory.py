@@ -1,9 +1,9 @@
 from concurrent.futures import as_completed
 from concurrent.futures.thread import ThreadPoolExecutor
-import requests
 from datetime import datetime
 from typing import List, Dict, Optional
 from pydantic import TypeAdapter
+from bustimes_importer.environment.BusTimesApiClient import BusTimesApiClient
 from bustimes_importer.environment.environment_constructor import construct_environment
 from bustimes_importer.models.TripInstance import TripInstance
 from bustimes_importer.models.Vehicle import Vehicle
@@ -21,12 +21,13 @@ class EnvironmentFactory:
     England) uses the code "BRYL".
     """
 
-    def __init__(self, national_operator_code: str, date : datetime, depot_lat : float, depot_lon : float, uri : str = "https://bustimes.org/api/", log : bool = False):
+    def __init__(self, national_operator_code: str, date : datetime, depot_lat : float, depot_lon : float, uri : str = "https://bustimes.org/api/", log : bool = False, api_client : Optional[BusTimesApiClient] = None):
         self._noc = national_operator_code
         self._uri = uri
         self._date = date
         self.__formatted_time = self._date.strftime("%Y-%m-%d")
         self.log = log
+        self._client = api_client if api_client is not None else BusTimesApiClient(uri)
 
         self._environment = construct_environment(self._get_vehicles(), self._get_trips(), date, depot_lat, depot_lon, log)
         self._vehicle_journeys = self._get_vehicle_journeys()
@@ -40,9 +41,7 @@ class EnvironmentFactory:
     def _get_vehicles(self) -> List[Vehicle]:
         if self.log:
             print("     Fetching vehicles... (3a/4)")
-        vehicles_raw = requests.get(self._uri + f"vehicles/?operator={self._noc}&limit=10000")
-        vehicles_raw.raise_for_status()
-        vehicles = vehicles_raw.json()["results"]
+        vehicles = self._client.get_json(f"vehicles/?operator={self._noc}&limit=10000")["results"]
         vehicles_filtered = [v for v in vehicles if v["vehicle_type"] is not None and v["withdrawn"] is not True]
         return TypeAdapter(list[Vehicle]).validate_python(vehicles_filtered)
 
@@ -52,10 +51,8 @@ class EnvironmentFactory:
 
         journeys = []
         for bus in self._environment.buses.keys():
-            journeys_raw = requests.get(self._uri +
-                                        f"vehiclejourneys/?limit=10000&vehicle={bus}&datetime={self.__formatted_time}")
-            journeys_raw.raise_for_status()
-            journeys_json = journeys_raw.json()["results"]
+            journeys_json = self._client.get_json(
+                f"vehiclejourneys/?limit=10000&vehicle={bus}&datetime={self.__formatted_time}")["results"]
             journeys.extend(TypeAdapter(list[VehicleJourney]).validate_python(journeys_json))
         pass
 
@@ -72,9 +69,7 @@ class EnvironmentFactory:
         trip_request_queue = [self._uri + f"trips/?limit=1000&operator={self._noc}&date={self.__formatted_time}"]
         while len(trip_request_queue) > 0:
             url = trip_request_queue.pop()
-            trips_raw = requests.get(url)
-            trips_raw.raise_for_status()
-            trips_json = trips_raw.json()
+            trips_json = self._client.get_json(url)
             results = trips_json["results"]
             for result in results:
                 data_slug = create_trip_data_slug(result)
@@ -95,9 +90,7 @@ class EnvironmentFactory:
         return [trip for trip in final_results if trip is not None]
 
     def _get_trip(self, trip_id : int) -> TripInstance | None:
-        trip_raw = requests.get(self._uri + f"trips/{trip_id}/")
-        trip_raw.raise_for_status()
-        trip_json = trip_raw.json()
+        trip_json = self._client.get_json(f"trips/{trip_id}/")
         if trip_json["service"]["id"] is None:
             return None
 
