@@ -183,7 +183,5 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
-stopcheck.py
-
 # Package markers (local only)
 __init__.py
