@@ -1,0 +1,22 @@
+# ADBAS simulation configuration.
+# Edit these values to change the environment the simulation is built from.
+
+# Reasoning model used by the agentic allocator.
+model:
+  platform: OPENAI        # name of a camel.types.ModelPlatformType member
+  type: GPT_5_MINI        # name of a camel.types.ModelType member
+
+# Real-world data the environment is constructed from (via the BusTimes API / BODS).
+environment:
+  national_operator_code: BRYL   # four-character BODS operator code (BRYL = Brylaine Travel, Boston, UK)
+  date:                          # day of operation to simulate
+    year: 2026
+    month: 1
+    day: 30
+  depot:
+    latitude: 52.952328          # where buses start/finish the day
+    longitude: -0.045051
+
+# Passenger simulation.
+simulation:
+  default_seed: 36               # default passenger generation seed

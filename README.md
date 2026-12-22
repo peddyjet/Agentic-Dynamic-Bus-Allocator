@@ -41,6 +41,21 @@ It is highly recommended that you run the project inside a python virtual enviro
 
 By default, the system uses `GPT-5-mini` (by OpenAI) for its reasoning agent. Consequently, a `OPENAI_API_KEY` must be stored inside a `.env` file in the base directory of the project. **Do not include the .env file in any fork of the project, as this will compromise your key.**
 
+## Configuration (`config.yaml`)
+`config.yaml` in the base directory controls the environment the simulation is built from, so you can change the scenario without editing any code.
+
+| Section | Key | Purpose |
+| --- | --- | --- |
+| `model` | `platform`, `type` | The reasoning LLM, given as the names of `camel.types.ModelPlatformType` and `ModelType` members (default `OPENAI` / `GPT_5_MINI`). If you change platform, set the matching API key in `.env`. |
+| `environment` | `national_operator_code` | Four-character BODS operator code whose buses and trips are imported (default `BRYL`, Brylaine Travel). |
+| `environment` | `date` (`year`, `month`, `day`) | The day of operation to simulate. Timetables, buses and trips are fetched for this date. |
+| `environment` | `depot` (`latitude`, `longitude`) | The depot location buses start from and return to. |
+| `simulation` | `default_seed` | Default passenger generation seed, used when none is entered in the simulator. |
+
+For example, to simulate a different operator on a different day, change `national_operator_code` and `date`, and set the `depot` coordinates to that operator's depot. Cache files (`.adbas`) are specific to an operator and date, so use a matching cache or leave the cache prompt blank to fetch fresh data.
+
+All testing for ADBAS was performed using the Brylaine Travel operator, as defined as the default in `config.yaml`.
+
 ## Quickstart
 ```bash
 echo OPENAI_API_KEY=your_api_key > .env

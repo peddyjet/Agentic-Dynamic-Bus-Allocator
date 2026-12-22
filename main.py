@@ -3,6 +3,8 @@ import os
 import datetime
 import asyncio
 
+import yaml
+
 from bustimes_importer.environment.CacheWritingClient import CacheWritingClient
 from bustimes_importer.environment.BusTimesCachingClient import BusTimesCachingClient
 if sys.platform == 'win32':
@@ -23,16 +25,25 @@ from reasoning.environment.Environment import Environment
 from simulator.gui.MainWindow import MainWindow
 from profiling.PerformanceProfiler import PerformanceProfiler
 
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.yaml")
+
+
+def load_config(path: str = CONFIG_PATH) -> dict:
+    with open(path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
 async def main():
     print("Loading Dotenv... (1/4)")
     load_dotenv()
+    config = load_config()
 
     # Select what LLM you want to use as the central reasoning agent
 
     print("Loading Model... (2/4)")
     model = ModelFactory.create(
-        model_platform=ModelPlatformType.OPENAI,
-        model_type=ModelType.GPT_5_MINI,
+        model_platform=ModelPlatformType[config["model"]["platform"]],
+        model_type=ModelType[config["model"]["type"]],
         model_config_dict=ChatGPTConfig().as_dict()
     )
 
@@ -50,14 +61,15 @@ async def main():
     api_client = BusTimesCachingClient(cache_path) if cache_path else CacheWritingClient(BusTimesApiClient())
 
     print("Loading Environment... (3/4)")
-    national_operator_code = "BRYL"
-    depot_lat = 52.952328
-    depot_lon = -0.045051
+    env_config = config["environment"]
+    national_operator_code = env_config["national_operator_code"]
+    depot_lat = env_config["depot"]["latitude"]
+    depot_lon = env_config["depot"]["longitude"]
 
     environment_factory = EnvironmentFactory(national_operator_code, datetime.datetime(
-        year=2026,
-        month=1,
-        day=30,
+        year=env_config["date"]["year"],
+        month=env_config["date"]["month"],
+        day=env_config["date"]["day"],
     ), depot_lat, depot_lon, log=True, api_client=api_client)
     environment = environment_factory.get_environment()
     gt = environment_factory.get_ground_truths()
@@ -102,10 +114,11 @@ async def main():
             await run_cli(cai, environment)
             break
         if choice == "simulator":
+            default_seed = int(config["simulation"]["default_seed"])
             try:
-                seed = int(input("Enter passenger generation seed (default 36): ") or "36")
+                seed = int(input(f"Enter passenger generation seed (default {default_seed}): ") or default_seed)
             except ValueError:
-                seed = 36
+                seed = default_seed
             MainWindow.start(cai, environment, profiler, seed=seed)
             break
         print("Invalid option. Please try again.")
