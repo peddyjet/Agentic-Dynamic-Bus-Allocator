@@ -176,14 +176,14 @@ class SimulationManager:
             if bus.current_trip_id_queue
             for trip_id in bus.current_trip_id_queue
         }
-        
+
         for trip in self._environment.trips.values():
             if trip.id in self._no_show_notified:
                 continue
-                
+
             if trip.id in self._cancelled_trip_ids:
                 continue
-                
+
             if self._environment.current_time >= trip.start_time(as_date=True):
                 if trip.id not in allocated_trip_ids:
                     self._no_show_notified.add(trip.id)
@@ -251,7 +251,10 @@ class SimulationManager:
         if stop is None or stop.is_depot:
             return
 
-        cp = next((c for c in trip.calling_points if c.stop.id == stop_id), None)
+        now = self._environment.current_time
+        delay = timedelta(seconds=bus.delay_seconds)
+        cp = next((c for c in reversed(trip.calling_points)
+                   if c.stop.id == stop_id and c.timestamp + delay <= now), None)
         if cp is None:
             return
 
