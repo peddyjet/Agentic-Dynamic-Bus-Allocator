@@ -7,6 +7,7 @@ class TripService(BaseModel):
 
 class TripStop(BaseModel):
     name: str
+    atco_code: str
     location: List[float]
 
 class TripTime(BaseModel):

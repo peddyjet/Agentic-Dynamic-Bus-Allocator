@@ -134,6 +134,9 @@ def __trip_instances_to_stops_and_services(
     services: Dict[int, m.timetabling.Service] = {}
     stops: Dict[int, m.network_graph.StopNode] = {}
 
+    codes = sorted({t.stop.atco_code for i in instances for t in i.times})
+    stop_ids = {code: n for n, code in enumerate(codes, start=1)}
+
     for instance in instances:
         service_ref = services.get(instance.service.id)
         if service_ref is None:
@@ -141,7 +144,7 @@ def __trip_instances_to_stops_and_services(
                 id=instance.service.id, route_name=instance.service.line_name, trips=[]
             )
 
-        stop_nodes = __trip_times_to_stop_nodes(instance, stops)
+        stop_nodes = __trip_times_to_stop_nodes(instance, stops, stop_ids)
 
         __create_edges_along_path(stop_nodes)
 
@@ -177,21 +180,21 @@ def __trip_instances_to_stops_and_services(
 
 
 def __trip_times_to_stop_nodes(
-    trip: TripInstance, existing_stops: Dict[int, m.network_graph.StopNode]
+    trip: TripInstance, existing_stops: Dict[int, m.network_graph.StopNode], stop_ids : Dict[str, int]
 ) -> List[InternalCallingPoint]:
     stop_nodes: List[InternalCallingPoint] = []
     for time in trip.times:
-        node = existing_stops.get(time.id)
+        node = existing_stops.get(stop_ids[time.stop.atco_code])
         if node is None:
             node = m.network_graph.StopNode(
-                id=time.id,
+                id=stop_ids[time.stop.atco_code],
                 name=time.stop.name,
                 latitude=time.stop.location[1],
                 longitude=time.stop.location[0],
                 is_depot=False,
                 edges=[],
             )
-            existing_stops[time.id] = node
+            existing_stops[stop_ids[time.stop.atco_code]] = node
 
         arrival = (
             datetime.strptime(time.aimed_arrival_time, "%H:%M")
@@ -230,23 +233,35 @@ def __create_edges_along_path(path: List[InternalCallingPoint]):
             source=stop1, target=stop2, seconds_to_travel=max(0.0, seconds_to_travel)
         )
         stop1.edges.append(edge)
-        stop2.edges.append(edge)
 
 
 def __consolidate_edges(stop: m.network_graph.StopNode):
-    edge_dict: Dict[
-        str, Tuple[m.network_graph.Edge, int]
-    ] = {}  # Name, (Edge, Number of Consolidations)
+    """
+    Consolidate edges between the same two stops into a single edge with the average travel time.
+    This is necessary because the same edge may be traversed multiple times by different trips, even though they are both
+    (very likely to be) traversing the same roads.
+    """
+
+    # Dictionary of edge name (<NAME> ::= <START>"-"<END>) to edge object.
+    consolidated: Dict[str, m.network_graph.Edge] = {}
+
+    # Count of how many edge names (<NAME>) have been consolodated so far, for the ad-hoc running mean calculation.
+    counts: Dict[str, int] = {}
+    
     for edge in stop.edges:
         edge_name = str(edge.source.id) + "-" + str(edge.target.id)
-        edge_dict_entry = edge_dict.get(edge_name)
-        if edge_dict_entry is None:
-            edge_dict[edge_name] = (edge, 1)
+        existing = consolidated.get(edge_name)
+        
+        if existing is None:
+            # Copy so the original (shared with the other stop) is never mutated
+            consolidated[edge_name] = edge.model_copy()
+            counts[edge_name] = 1
             continue
-        edge_dict_entry[0].seconds_to_travel = (
-            edge_dict_entry[0].seconds_to_travel + edge.seconds_to_travel
-        ) / edge_dict_entry[1]
 
-        edge_dict_entry[1] += 1
+        counts[edge_name] += 1
+        # Running mean: new_mean = mean + (x - mean) / n
+        existing.seconds_to_travel += (
+            edge.seconds_to_travel - existing.seconds_to_travel
+        ) / counts[edge_name]
 
-    stop.edges = list(map(lambda edge_entry: edge_entry[0], edge_dict.values()))
+    stop.edges = list(consolidated.values())
