@@ -54,7 +54,7 @@ By default, the system uses `GPT-5-mini` (by OpenAI) for its reasoning agent. Co
 
 For example, to simulate a different operator on a different day, change `national_operator_code` and `date`, and set the `depot` coordinates to that operator's depot. Cache files (`.adbas`) are specific to an operator and date, so use a matching cache or leave the cache prompt blank to fetch fresh data.
 
-All testing for ADBAS was performed using the Brylaine Travel operator, as defined as the default in `config.yaml`.
+All testing for ADBAS was performed using the Brylaine Travel operator, as defined as the default in `config.yaml`. `bustimes_importer/data` contains additional data regarding bus specifications in Brylaine's fleet on the chosen day of testing. Consequently, if you change the operator, you may need to modify `bustimes_importer/data/additional_bus_specs.json` accordingly.
 
 ## Quickstart
 ```bash
