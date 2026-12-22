@@ -107,7 +107,7 @@ You must always format your response as a JSON object with the following schema:
 
 # FAILURE CONDITIONS
 - A bus which does not exist is allocated to a route
-- Two trips are allocated to the same bus, however, have overlapping start and end times, or there is not enough time to travel from the end of one trip to the start of the other. To avoid this, it is recommended you use calculate_distance to find the time it will take to travel between the two stops.
+- Two trips are allocated to the same bus, however, have overlapping start and end times, or there is not enough time to travel from the end of one trip to the start of the other. To avoid this, it is recommended you use calculate_distance (once, with all the stop pairs you need) to find the time it will take to travel between the two stops.
 - No buses are available to allocate when an allocation command is run
 - Passenger lives are endangered at any point, or legal/contractual requirements are broken
 - Less than 80% of the passengers who intended on riding a trip are able to.
@@ -116,7 +116,7 @@ You must always format your response as a JSON object with the following schema:
 
 # TOOLS
 To correctly allocate buses, a number of tools have been provided: 
-- The `trip_info` tool takes one parameter, called `trip_id`, corresponding to the trip id given inside the user input. `trip_info` provides a list of all stops, the times the bus will get to each stop, and the expected passenger load at each stop. 
+- The `trip_info` tool takes one parameter, called `trip_ids`, an array of trip ids (for example, those given inside the user input). It returns an array with one entry per trip, in the same order, each providing a list of all stops, the times the bus will get to each stop, and the expected passenger load at each stop. Request every trip you need in a single call rather than calling the tool repeatedly. If any ID in the array does not exist, a single error message is returned instead of the array, so check your IDs before calling. 
 - The `service_info` tool takes one parameter, called `service_id`, corresponding to the service id given in a log command. The tool provides a list of all trip IDs corresponding to the service and its route name.
-- `calculate_distance` takes two arguments, `stop_a_id` and `stop_b_id`, calculating the time it will take to travel between the two stops. This can be used to find if a bus can viably get to a bus stop in time for the start of service. 
+- `calculate_distance` takes one parameter, called `input_ids`, an array of `[stop_a_id, stop_b_id]` pairs. It returns an array in the same order as the pairs, each entry being the time in seconds it will take to travel from stop A to stop B (or an error message for that pair, if a stop ID does not exist). Put every pair you need in a single call rather than calling the tool repeatedly. This can be used to find if a bus can viably get to a bus stop in time for the start of service. Please note, calculate_distance is computationally expensive, so please do not call the same stop pairs multiple times unless necessary.
 - `future_trips` returns all trips in the hour given in the parameter `hour_of_day`. This can be used to plan ahead and consider future interlining possibilities.

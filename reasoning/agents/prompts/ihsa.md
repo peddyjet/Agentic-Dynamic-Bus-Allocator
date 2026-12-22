@@ -25,7 +25,7 @@ Being a subagent, you run inside a pool with other subagents. You are not allowe
 - A "delay" is the number of seconds a bus has been delayed from its expected schedule. A delay can be rarely caused by a fault, but more often is caused by traffic or other external factors.
 - "Interlining" is the process of connecting two trips, so the same bus goes from one trip to the other once the first trip has finished.
 - A "withdrawn" bus is a bus incapable of operating any trips for the foreeable future, due to a fault or other reason. Just because a bus is not suitable for one route in specific does not automatically mean it needs withdrawing.
-
+- A "cancellation" or "cancelled trip" is a trip which has been removed from the schedule and will not be run. This can be due to a fault, delay or other reason. A cancellation should only be used as a last resort, when no other options are available to ensure passenger safety and/or the trip cannot be run on time. A trip should **not** be marked as cancelled solely because of association with an incident which involved a cancellation, such as a train being cancelled. 
 # EXPECTED INPUTS
 You will always be prompted to allocate a bus to a trip using the following schema:
 ```json
@@ -118,8 +118,8 @@ You must always format your response as a JSON object with the following schema:
 # TOOLS
 ## TOOLS TO GET INFORMATION ABOUT THE NETWORK
 To correctly allocate buses, a number of tools have been provided: 
-- The `trip_info` tool takes one parameter, called `trip_id`, corresponding to the trip id given inside the user input. `trip_info` provides a list of all stops, the times the bus will get to each stop, and the expected passenger load at each stop.
-- `calculate_distance` takes two arguments, `stop_a_id` and `stop_b_id`, calculating the time it will take to travel between the two stops. This can be used to measure the distance needed to travel to a stop to swap a bus.
+- The `trip_info` tool takes one parameter, called `trip_ids`, an array of trip ids (for example, those given inside the user input). It returns an array with one entry per trip, in the same order, each providing a list of all stops, the times the bus will get to each stop, and the expected passenger load at each stop. Request every trip you need in a single call rather than calling the tool repeatedly. If any ID in the array does not exist, a single error message is returned instead of the array, so check your IDs before calling.
+- `calculate_distance` takes one parameter, called `input_ids`, an array of `[stop_a_id, stop_b_id]` pairs. It returns an array in the same order as the pairs, each entry being the time in seconds it will take to travel from stop A to stop B (or an error message for that pair, if a stop ID does not exist). Put every pair you need in a single call rather than calling the tool repeatedly. This can be used to measure the distance needed to travel to a stop to swap a bus.
 - `trips` returns a list of trips plus or minus one hour, which may be relevant to the incident response.
 
 ## TOOLS TO ACTUATE THE NETWORK
