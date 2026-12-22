@@ -84,7 +84,7 @@ class EnvironmentFactory:
         with ThreadPoolExecutor(max_workers=12) as pool:
             futures = [pool.submit(self._get_trip, t) for t in trip_data_to_id.values()]
         final_results = []
-        for f in as_completed(futures):
+        for f in futures:
             final_results.append(f.result())
 
         return [trip for trip in final_results if trip is not None]
