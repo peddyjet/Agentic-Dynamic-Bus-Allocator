@@ -1,3 +1,4 @@
+
 from camel.toolkits import FunctionTool
 
 from reasoning.agents.tools.distance_calculator import distance_calculator
@@ -5,12 +6,12 @@ from reasoning.agents.tools.distance_calculator import distance_calculator
 
 def trip_info_tool(self):
     @FunctionTool
-    def trip_info(trip_id: str):
+    def trip_info(trip_ids: list[str]):
         """
         Returns the information corresponding to a trip in the timetable, including its calling pattern, times of
         departure, arrival, and what service it correlates to.
-        :param trip_id: The ID of the trip being searched for.
-        :return: Either a string, explaining an error in finding the trip, or an object of type {
+        :param trip_ids: An array of trip IDs being searched for.
+        :return: Either a string, explaining an error in finding the trip, or an array of objects, of type {
               "id": int,
               "service_id": int,
               "route_name": string,
@@ -24,17 +25,24 @@ def trip_info_tool(self):
               }[]
         }
         """
-        self._log_message("Invoked trip_info with param " + trip_id)
+        self._log_message("Invoked trip_info with params " + str(trip_ids))
 
-        try:
-            trip = self._environment().trips.get(int(trip_id))
+        if len(trip_ids) > 0:
+            trips = []
+            for trip_id in trip_ids:
+                try:
+                    trip = self._environment().trips.get(int(trip_id))
 
-            if trip is None:
-                raise IndexError(f"The trip id {trip_id} doesn't exist")
-        except Exception as e:
-            return f"The trip id could not be found. Your input returned the error: {e}"
+                    if trip is None:
+                        raise IndexError(f"The trip id {trip_id} doesn't exist")
+                except Exception as e:
+                    return f"The trip id could not be found. Your input returned the error: {e}"
 
-        return trip.make_llm_friendly()
+                trips.append(trip.make_llm_friendly())
+
+            return trips
+        else:
+            return "No trip IDs provided. Please provide at least one trip ID to retrieve information."
 
     return trip_info
 
@@ -171,34 +179,56 @@ def trips_tool(self):
 
 def calculate_distance_tool(self):
     @FunctionTool
-    def calculate_distance(stop_a_id: str, stop_b_id: str):
+    def calculate_distance(input_ids : list[tuple[str, str]]):
         """
         Calculates the seconds it takes to travel between the two stops, taking the shortest path possible.
 
-        :param stop_a_id: The ID of the stop to travel from
-        :param stop_b_id: The ID of the stop to travel to
-        :return: Either a string message, explaining an error, or a float corresponding to the seconds to travel
-            between the two stops.
+        :param input_ids: An array of tuples, where each tuple contains two stop ID strings to calculate the distance between.
+        :return: Either a string message, explaining an error, or an object array of type {
+        "stop_a_id": string,
+        "stop_b_id": string,
+        "distance_seconds": float | null,
+        "error": string | null
+        }[]
         """
-        self._log_message(f"Invoked calculate_distance between {stop_a_id} and {stop_b_id}")
+        self._log_message(f"Invoked calculate_distance for the following: {input_ids}")
 
-        try:
-            stop_a = self._environment().stops.get(int(stop_a_id))
+        def inner(stop_a_id, stop_b_id):
+            try:
+                stop_a = self._environment().stops.get(int(stop_a_id))
 
-            if stop_a is None:
-                raise IndexError(f"The Stop A's ID {stop_a_id} doesn't exist")
-        except Exception as e:
-            return f"Stop A's ID could not be found. Your input returned the error: {e}"
+                if stop_a is None:
+                    raise IndexError(f"The Stop A's ID {stop_a_id} doesn't exist")
+            except Exception as e:
+                return {
+                    "stop_a_id": stop_a_id,
+                    "stop_b_id": stop_b_id,
+                    "distance_seconds": None,
+                    "error": f"Stop A's ID could not be found. Your input returned the error: {e}"
+                }
 
-        try:
-            stop_b = self._environment().stops.get(int(stop_b_id))
+            try:
+                stop_b = self._environment().stops.get(int(stop_b_id))
 
-            if stop_b is None:
-                raise IndexError(f"The Stop B's ID {stop_b_id} doesn't exist")
-        except Exception as e:
-            return f"Stop B's ID could not be found. Your input returned the error: {e}"
+                if stop_b is None:
+                    raise IndexError(f"The Stop B's ID {stop_b_id} doesn't exist")
+            except Exception as e:
+                return {
+                    "stop_a_id": stop_a_id,
+                    "stop_b_id": stop_b_id,
+                    "distance_seconds": None,
+                    "error": f"Stop B's ID could not be found. Your input returned the error: {e}"
+                }
 
-        return distance_calculator(stop_a, stop_b)
+            distance_secs = distance_calculator(stop_a, stop_b)
+            return {
+                "stop_a_id": stop_a_id,
+                "stop_b_id": stop_b_id,
+                "distance_seconds": distance_secs,
+                "error": None
+            }
+
+        return [inner(stop_a_id, stop_b_id) for stop_a_id, stop_b_id in input_ids]
 
     return calculate_distance
 

@@ -3,8 +3,12 @@
 
 # Reasoning model used by the agentic allocator.
 model:
-  platform: OPENAI        # name of a camel.types.ModelPlatformType member
-  type: GPT_5_MINI        # name of a camel.types.ModelType member
+  platform: DEEPSEEK        # name of a camel.types.ModelPlatformType member
+  type: deepseek-flash        # ModelType member name, or a raw provider model name
+  context_window: 1000000  # model's context window in tokens (used when camel doesn't know the model)
+  request_options:       # extra options sent with every model request (optional)
+    extra_body:
+      thinking: {type: disabled}   # DeepSeek: camel does not return reasoning_content, so thinking mode fails with HTTP 400. Remove for other providers.
 
 # Real-world data the environment is constructed from (via the BusTimes API / BODS).
 environment:

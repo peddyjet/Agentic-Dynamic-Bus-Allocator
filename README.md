@@ -46,7 +46,9 @@ By default, the system uses `GPT-5-mini` (by OpenAI) for its reasoning agent. Co
 
 | Section | Key | Purpose |
 | --- | --- | --- |
-| `model` | `platform`, `type` | The reasoning LLM, given as the names of `camel.types.ModelPlatformType` and `ModelType` members (default `OPENAI` / `GPT_5_MINI`). If you change platform, set the matching API key in `.env`. |
+| `model` | `platform`, `type` | The reasoning LLM, given as the names of `camel.types.ModelPlatformType` and `ModelType` members (default `OPENAI` / `GPT_5_MINI`). If `type` is not a `ModelType` member name, it is passed to the provider as a raw model name (e.g. `deepseek-chat`). If you change platform, set the matching API key in `.env`. |
+| `model` | `context_window` | Optional context window of the model in tokens. Only needed for models camel does not list (otherwise camel logs `Unknown model ... context window size not defined` and assumes ~1 billion tokens, so it never trims history). |
+| `model` | `request_options` | Optional extra request parameters merged into every model call. The default disables DeepSeek's thinking mode, which fails with `reasoning_content must be passed back` errors because camel does not return it. Remove for other providers. |
 | `environment` | `national_operator_code` | Four-character BODS operator code whose buses and trips are imported (default `BRYL`, Brylaine Travel). |
 | `environment` | `date` (`year`, `month`, `day`) | The day of operation to simulate. Timetables, buses and trips are fetched for this date. |
 | `environment` | `depot` (`latitude`, `longitude`) | The depot location buses start from and return to. |

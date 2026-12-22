@@ -33,6 +33,11 @@ def load_config(path: str = CONFIG_PATH) -> dict:
         return yaml.safe_load(f)
 
 
+def resolve_model_type(name: str):
+    """Return the camel ModelType member called `name`, else the raw model string (for models camel doesn't list)."""
+    return ModelType[name] if name in ModelType.__members__ else name
+
+
 async def main():
     print("Loading Dotenv... (1/4)")
     load_dotenv()
@@ -43,9 +48,15 @@ async def main():
     print("Loading Model... (2/4)")
     model = ModelFactory.create(
         model_platform=ModelPlatformType[config["model"]["platform"]],
-        model_type=ModelType[config["model"]["type"]],
-        model_config_dict=ChatGPTConfig().as_dict()
+        model_type=resolve_model_type(config["model"]["type"]),
+        model_config_dict={**ChatGPTConfig().as_dict(), **config["model"].get("request_options", {})},
     )
+
+    # camel does not know the context window of models missing from its ModelType enum, so allow it to be configured
+    context_window = config["model"].get("context_window")
+    if context_window:
+        model.__class__ = type(type(model).__name__, (type(model),),
+                               {"token_limit": property(lambda self: int(context_window))})
 
     # If using the BusTimes API, you may use the following code snippet to generate the reasoning
     # environment and ground truths. If you are doing so, please ensure the buses you are referencing
@@ -53,11 +64,11 @@ async def main():
     cache_path = input("Enter path to cache file (leave blank if none): ")
     if cache_path and not cache_path.endswith(".adbas"):
         cache_path += ".adbas"
-    
+        
     if cache_path and not os.path.isfile(cache_path):
         print("Error: cache file not found. Continuing without cache.")
         cache_path = ""
-    
+        
     api_client = BusTimesCachingClient(cache_path) if cache_path else CacheWritingClient(BusTimesApiClient())
 
     print("Loading Environment... (3/4)")
@@ -76,11 +87,11 @@ async def main():
 
     if cache_path == "" and \
         input("Please type 'yes' if you want to save API responses to cache.zip for future runs: ").lower() == "yes":
-    
+            
         path = input("Enter directory to save cache to: ")
         while not os.path.isdir(path):
             path = input("Error: enter directory to save cache to: ")
-        
+            
         name = national_operator_code + "_" + environment_factory._date.strftime("%Y%m%d") + ".adbas"
         new_path = os.path.join(path, name)
         api_client.save_to(new_path)
