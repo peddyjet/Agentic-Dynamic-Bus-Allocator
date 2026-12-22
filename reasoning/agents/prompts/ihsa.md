@@ -21,9 +21,10 @@ Being a subagent, you run inside a pool with other subagents. You are not allowe
 - A "service" is a collection of "trip"s under a unified route name and branding. All trips in a service follow a similar route.
 - A "trip" is an individual operation run under a service, where a "bus" travels between "stop"s on a set path, picking up and setting down passengers at each stop before travelling to the next.
 - A "stop" is a location where passengers wait for their bus, allocated to a "trip". Internally, stops are stored as a node graph, allowing for buses to travel between stops to allow for route interlining.
+- A "fault" is a problem with the bus, which is measurable and unresolvable without human intervention. A delay does not inherently mean a fault, but fault could cause a delay. Faults could include mechanical issues, electrical issues or other issues which make it unsafe/unethical for it to operate.
+- A "delay" is the number of seconds a bus has been delayed from its expected schedule. A delay can be rarely caused by a fault, but more often is caused by traffic or other external factors.
 - "Interlining" is the process of connecting two trips, so the same bus goes from one trip to the other once the first trip has finished.
-- A "withdrawn" bus is a bus incapable of operating a trip.
-
+- A "withdrawn" bus is a bus incapable of operating any trips for the foreeable future, due to a fault or other reason. Just because a bus is not suitable for one route in specific does not automatically mean it needs withdrawing.
 
 # EXPECTED INPUTS
 You will always be prompted to allocate a bus to a trip using the following schema:
