@@ -39,7 +39,7 @@ The full list can be found in `requirements.txt`, assuming a Microsoft Windows o
 
 It is highly recommended that you run the project inside a python virtual environment (venv) to maintain consistency between dependency locations.
 
-By default, the system uses `GPT-5-mini` (by OpenAI) for its reasoning agent. Consequently, a `OPENAI_API_KEY` must be stored inside a `.env` file in the base directory of the project. **Do not include the .env file in any fork of the project, as this will compromise your key.**
+By default, the system uses `deepseek-flash` (by DeepSeek) for its reasoning agent. Consequently, a `DEEPSEEK_API_KEY` must be stored inside a `.env` file in the base directory of the project. **Do not include the .env file in any fork of the project, as this will compromise your key.** As DeepSeek's flash models are often open-weights, you may also opt to self-host the model. If you wish to do this, serve the model through an OpenAI-compatible server with tool calling enabled (e.g. vLLM), then set platform to VLLM and type to the name your server gives the model in `config.yaml`. Set VLLM_BASE_URL in your .env file to the server's address (e.g. http://localhost:8000/v1), and update the `thinking` and `context_window` parameters in `config.yaml` as required.
 
 ## Configuration (`config.yaml`)
 `config.yaml` in the base directory controls the environment the simulation is built from, so you can change the scenario without editing any code.
