@@ -9,13 +9,8 @@ from reasoning.environment.Environment import Environment
 from reasoning.models.bus import Bus
 from reasoning.models.timetabling import Trip
 from simulator.surge_generator import surge_generator
+from simulator.demand_generator import generate_demand
 
-PEAK_MULTIPLIERS = {
-        6: 1.25, 7: 3.0, 8: 3.5, 9: 2.0,
-        12: 1.5, 13: 1.5,
-        15: 2.5, 16: 3.5, 17: 2.5, 18: 2.5,
-        19: 1.5, 20: 1.0, 21: 0.75, 22: 0.5, 23: 1.25,
-}
 MAX_LOADING_HISTORY = 20
 ALLOCATION_INTERVAL = timedelta(minutes=10)
 ALLOCATION_LOOKAHEAD = timedelta(hours=1)
@@ -45,12 +40,11 @@ class SimulationManager:
         self.step_seconds = step_seconds
         self._seed = seed
         self._last_allocation_time = environment.current_time
-        self._last_loading_update = environment.current_time
         self._stranding_notified: set = set()
         self._cancelled_trip_ids: set = set()
         self._no_show_notified: set = set()
 
-        self.__seed_initial_passenger_loadings()
+        generate_demand(self._environment, self._seed)
 
         default_bus.subscribe(EventNames.AGENT_BUSY, self.__assess_agent_business)
         default_bus.subscribe(EventNames.TRIP_CANCELLED, self.__on_trip_cancelled)
@@ -75,13 +69,8 @@ class SimulationManager:
 
 
         # Accumulate waiting passengers at calling points every tick
-        self.__generate_waiting_passengers()
+        self.__release_due_passengers()
         self.__check_no_shows()
-
-        # Snapshot waiting passengers into loading history once per hour
-        if self._environment.current_time - self._last_loading_update >= LOADING_SNAPSHOT_INTERVAL:
-            self.__snapshot_calling_point_loadings()
-            self._last_loading_update = self._environment.current_time
 
         # Make buses get delayed
         self.__apply_traffic_variation()
@@ -118,17 +107,6 @@ class SimulationManager:
         rng = self.__rng(time_bucket, SURGE_PARAMS_SALT)
         surge_generator(self._cai, self._environment, rng.random(), rng.random(), rng.random())
 
-    def __seed_initial_passenger_loadings(self):
-        for trip in self._environment.trips.values():
-            for cp in trip.calling_points:
-                stop = self._environment.stops.get(cp.stop.id)
-                density = stop.density if stop is not None else 1.0
-                peak = PEAK_MULTIPLIERS.get(cp.timestamp.hour, 1.0)
-                rng = self.__rng(cp.stop.id, trip.id)
-                for _ in range(INITIAL_LOADING_SAMPLES):
-                    base = DEFAULT_AVG_PAX * density * peak * rng.uniform(PAX_DEMAND_VARIATION_MIN, PAX_DEMAND_VARIATION_MAX) * PAX_DEMAND_SCALE
-                    cp.passenger_loadings.append(round(base))
-
     def __apply_traffic_variation(self):
         current_time = self._environment.current_time
         time_bucket = current_time.hour * 3600 + current_time.minute * 60 + current_time.second
@@ -148,23 +126,13 @@ class SimulationManager:
             delta = rng.gauss(0, std)
             bus.delay_seconds = max(0.0, bus.delay_seconds + delta)
 
-    def __generate_waiting_passengers(self):
-        current_time = self._environment.current_time
-        peak = PEAK_MULTIPLIERS.get(current_time.hour, 1.0)
-        time_slot = current_time.hour * 12 + current_time.minute // 5
-
+    def __release_due_passengers(self):
+        now = self._environment.current_time
         for trip in self._environment.trips.values():
             for cp in trip.calling_points:
-                rng = self.__rng(cp.stop.id, trip.id, time_slot)
-                base = (cp.average_pax() or DEFAULT_AVG_PAX) * cp.stop.density * peak * rng.uniform(PAX_DEMAND_VARIATION_MIN, PAX_DEMAND_VARIATION_MAX) * PAX_DEMAND_SCALE
-                cp.waiting_passengers += base * (self.step_seconds / 3600.0)
-
-    def __snapshot_calling_point_loadings(self):
-        for trip in self._environment.trips.values():
-            for cp in trip.calling_points:
-                cp.passenger_loadings.append(round(cp.waiting_passengers))
-                if len(cp.passenger_loadings) > MAX_LOADING_HISTORY:
-                    cp.passenger_loadings.pop(0)
+                if not cp.released and cp.timestamp <= now:
+                    cp.released = True
+                    cp.waiting_passengers += cp.drawn_passengers
 
     def __on_trip_cancelled(self, trip_id: int):
         self._cancelled_trip_ids.add(trip_id)
@@ -257,10 +225,6 @@ class SimulationManager:
                    if c.stop.id == stop_id and c.timestamp + delay <= now), None)
         if cp is None:
             return
-
-        cp.passenger_loadings.append(round(cp.waiting_passengers))
-        if len(cp.passenger_loadings) > MAX_LOADING_HISTORY:
-            cp.passenger_loadings.pop(0)
 
         default_bus.emit(EventNames.DELAY_RECORDED, delay_seconds=bus.delay_seconds)
 

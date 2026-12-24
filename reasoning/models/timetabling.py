@@ -25,11 +25,13 @@ class Trip(BaseModel):
     class CallingPoint(BaseModel):
         stop: StopNode
         timestamp: datetime
-        passenger_loadings: List[float]
+        expected_passengers: float = 0.0
+        drawn_passengers: int = 0
+        released: bool = False
         waiting_passengers: float = 0.0
 
         def average_pax(self):
-            return float(np.mean(self.passenger_loadings) if len(self.passenger_loadings) > 0 else 0)
+            return self.expected_passengers
 
     id: int
     service: Service
