@@ -80,22 +80,25 @@ def prompt_for_file(description: str, extension: str) -> str:
 def map_output_areas():
     adbas_path = prompt_for_file(".adbas cache", ".adbas")
     oacsv_path = prompt_for_file(".oa.csv", ".oa.csv")
-    output_directory = input("Enter directory to save the .adbas-oa.csv file to: ")
+    invert_polarity = input("Please type 'yes' to invert polarity (one row per Output Area instead of per stop): ").lower() == "yes"
+    extension = ".oa-adbas.csv" if invert_polarity else ".adbas-oa.csv"
+    output_directory = input(f"Enter directory to save the {extension} file to: ")
     while not os.path.isdir(output_directory):
-        output_directory = input("Error: enter directory to save the .adbas-oa.csv file to: ")
+        output_directory = input(f"Error: enter directory to save the {extension} file to: ")
 
     with open(adbas_path, "rb") as f:
         adbas_contents = f.read()
     with open(oacsv_path, "r", encoding="utf-8-sig") as f:
         oacsv_contents = f.read()
 
-    oacsv_to_adbasoacsv(adbas_contents, oacsv_contents, output_directory, load_config()["environment"])
+    oacsv_to_adbasoacsv(adbas_contents, oacsv_contents, output_directory, load_config()["environment"],
+                        invert_polarity)
 
 
 def choose_mode() -> str:
     while True:
         choice = input("Please type 'run' to start the system, 'cache' to only create a .adbas cache, "
-                       "or 'map-oa' to create a .adbas-oa.csv file: ")
+                       "or 'map-oa' to map stops and Output Areas: ")
         if choice in ("run", "cache", "map-oa"):
             return choice
         print("Invalid option. Please try again.")
