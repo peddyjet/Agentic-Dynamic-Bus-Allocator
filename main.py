@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from camel.models import ModelFactory
 from camel.types import ModelPlatformType, ModelType
 from camel.configs import ChatGPTConfig
+from demand_modelling.oacsv_to_adbasoacsv import oacsv_to_adbasoacsv
 from bustimes_importer.environment.EnvironmentFactory import EnvironmentFactory
 from profiling.DeterministicBusAllocator import DeterministicBusAllocator
 from reasoning.environment.IncidentStore import IncidentStore
@@ -69,10 +70,33 @@ def create_cache(env_config: dict):
     save_cache(api_client, env_config)
 
 
+def prompt_for_file(description: str, extension: str) -> str:
+    path = input(f"Enter path to {description} file: ")
+    while not (path.endswith(extension) and os.path.isfile(path)):
+        path = input(f"Error: enter path to an existing {extension} file: ")
+    return path
+
+
+def map_output_areas():
+    adbas_path = prompt_for_file(".adbas cache", ".adbas")
+    oacsv_path = prompt_for_file(".oa.csv", ".oa.csv")
+    output_directory = input("Enter directory to save the .adbas-oa.csv file to: ")
+    while not os.path.isdir(output_directory):
+        output_directory = input("Error: enter directory to save the .adbas-oa.csv file to: ")
+
+    with open(adbas_path, "rb") as f:
+        adbas_contents = f.read()
+    with open(oacsv_path, "r", encoding="utf-8-sig") as f:
+        oacsv_contents = f.read()
+
+    oacsv_to_adbasoacsv(adbas_contents, oacsv_contents, output_directory, load_config()["environment"])
+
+
 def choose_mode() -> str:
     while True:
-        choice = input("Please type 'run' to start the system, or 'cache' to only create a .adbas cache: ")
-        if choice in ("run", "cache"):
+        choice = input("Please type 'run' to start the system, 'cache' to only create a .adbas cache, "
+                       "or 'map-oa' to create a .adbas-oa.csv file: ")
+        if choice in ("run", "cache", "map-oa"):
             return choice
         print("Invalid option. Please try again.")
         print()
@@ -82,6 +106,9 @@ async def main():
     mode = choose_mode()
     if mode == "cache":
         create_cache(load_config()["environment"])
+        return
+    if mode == "map-oa":
+        map_output_areas()
         return
 
     print("Loading Dotenv... (1/4)")
