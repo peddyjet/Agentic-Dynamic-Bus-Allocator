@@ -38,7 +38,52 @@ def resolve_model_type(name: str):
     return ModelType[name] if name in ModelType.__members__ else name
 
 
+def build_environment_factory(env_config: dict, api_client: BusTimesApiClient) -> EnvironmentFactory:
+    depot = env_config["depot"]
+    return EnvironmentFactory(env_config["national_operator_code"], datetime.datetime(
+        year=env_config["date"]["year"],
+        month=env_config["date"]["month"],
+        day=env_config["date"]["day"],
+    ), depot["latitude"], depot["longitude"], log=True, api_client=api_client)
+
+
+def save_cache(api_client: CacheWritingClient, env_config: dict):
+    path = input("Enter directory to save cache to: ")
+    while not os.path.isdir(path):
+        path = input("Error: enter directory to save cache to: ")
+
+    date = datetime.date(**env_config["date"])
+    name = env_config["national_operator_code"] + "_" + date.strftime("%Y%m%d") + ".adbas"
+    new_path = os.path.join(path, name)
+    api_client.save_to(new_path)
+    print(f"Cache saved to {new_path}")
+
+
+def create_cache(env_config: dict):
+    """Fetch the configured environment from the BusTimes API and save it as a .adbas cache."""
+    api_client = CacheWritingClient(BusTimesApiClient())
+
+    print("Fetching data from the BusTimes API...")
+    build_environment_factory(env_config, api_client)
+
+    save_cache(api_client, env_config)
+
+
+def choose_mode() -> str:
+    while True:
+        choice = input("Please type 'run' to start the system, or 'cache' to only create a .adbas cache: ")
+        if choice in ("run", "cache"):
+            return choice
+        print("Invalid option. Please try again.")
+        print()
+
+
 async def main():
+    mode = choose_mode()
+    if mode == "cache":
+        create_cache(load_config()["environment"])
+        return
+
     print("Loading Dotenv... (1/4)")
     load_dotenv()
     config = load_config()
@@ -73,29 +118,14 @@ async def main():
 
     print("Loading Environment... (3/4)")
     env_config = config["environment"]
-    national_operator_code = env_config["national_operator_code"]
-    depot_lat = env_config["depot"]["latitude"]
-    depot_lon = env_config["depot"]["longitude"]
-
-    environment_factory = EnvironmentFactory(national_operator_code, datetime.datetime(
-        year=env_config["date"]["year"],
-        month=env_config["date"]["month"],
-        day=env_config["date"]["day"],
-    ), depot_lat, depot_lon, log=True, api_client=api_client)
+    environment_factory = build_environment_factory(env_config, api_client)
     environment = environment_factory.get_environment()
     gt = environment_factory.get_ground_truths()
 
     if cache_path == "" and \
         input("Please type 'yes' if you want to save API responses to cache.zip for future runs: ").lower() == "yes":
             
-        path = input("Enter directory to save cache to: ")
-        while not os.path.isdir(path):
-            path = input("Error: enter directory to save cache to: ")
-            
-        name = national_operator_code + "_" + environment_factory._date.strftime("%Y%m%d") + ".adbas"
-        new_path = os.path.join(path, name)
-        api_client.save_to(new_path)
-        print(f"Cache saved to {new_path}")
+        save_cache(api_client, env_config)
 
 
     while True:

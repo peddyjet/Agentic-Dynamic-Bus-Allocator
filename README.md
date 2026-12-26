@@ -41,6 +41,8 @@ It is highly recommended that you run the project inside a python virtual enviro
 
 By default, the system uses `deepseek-flash` (by DeepSeek) for its reasoning agent. Consequently, a `DEEPSEEK_API_KEY` must be stored inside a `.env` file in the base directory of the project. **Do not include the .env file in any fork of the project, as this will compromise your key.** As DeepSeek's flash models are often open-weights, you may also opt to self-host the model. If you wish to do this, serve the model through an OpenAI-compatible server with tool calling enabled (e.g. vLLM), then set platform to VLLM and type to the name your server gives the model in `config.yaml`. Set VLLM_BASE_URL in your .env file to the server's address (e.g. http://localhost:8000/v1), and update the `thinking` and `context_window` parameters in `config.yaml` as required.
 
+When the program starts, type `run` to use the system, or `cache` to only create a `.adbas` cache for the operator and date in `config.yaml`. The `cache` option asks for a directory to save to and then exits, without loading a model or needing an API key.
+
 ## Configuration (`config.yaml`)
 `config.yaml` in the base directory controls the environment the simulation is built from, so you can change the scenario without editing any code.
 
