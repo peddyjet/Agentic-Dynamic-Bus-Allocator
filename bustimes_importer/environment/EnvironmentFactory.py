@@ -21,7 +21,7 @@ class EnvironmentFactory:
     England) uses the code "BRYL".
     """
 
-    def __init__(self, national_operator_code: str, date : datetime, depot_lat : float, depot_lon : float, uri : str = "https://bustimes.org/api/", log : bool = False, api_client : Optional[BusTimesApiClient] = None):
+    def __init__(self, national_operator_code: str, date : datetime, depot_lat : float, depot_lon : float, uri : str = "https://bustimes.org/api/", log : bool = False, api_client : Optional[BusTimesApiClient] = None, include_buses : bool = True):
         self._noc = national_operator_code
         self._uri = uri
         self._date = date
@@ -29,8 +29,10 @@ class EnvironmentFactory:
         self.log = log
         self._client = api_client if api_client is not None else BusTimesApiClient(uri)
 
-        self._environment = construct_environment(self._get_vehicles(), self._get_trips(), date, depot_lat, depot_lon, log)
-        self._vehicle_journeys = self._get_vehicle_journeys()
+        # Without buses, only the stops, services and trips are imported, so no bus specifications are needed.
+        vehicles = self._get_vehicles() if include_buses else []
+        self._environment = construct_environment(vehicles, self._get_trips(), date, depot_lat, depot_lon, log)
+        self._vehicle_journeys = self._get_vehicle_journeys() if include_buses else []
 
         if self.log:
             print("     Creating ground truths... (3g/4)")

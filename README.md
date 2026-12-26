@@ -41,6 +41,28 @@ It is highly recommended that you run the project inside a python virtual enviro
 
 By default, the system uses `deepseek-flash` (by DeepSeek) for its reasoning agent. Consequently, a `DEEPSEEK_API_KEY` must be stored inside a `.env` file in the base directory of the project. **Do not include the .env file in any fork of the project, as this will compromise your key.** As DeepSeek's flash models are often open-weights, you may also opt to self-host the model. If you wish to do this, serve the model through an OpenAI-compatible server with tool calling enabled (e.g. vLLM), then set platform to VLLM and type to the name your server gives the model in `config.yaml`. Set VLLM_BASE_URL in your .env file to the server's address (e.g. http://localhost:8000/v1), and update the `thinking` and `context_window` parameters in `config.yaml` as required.
 
+When the program starts, type `run` to use the system, or `cache` to only create a `.adbas` cache for the operator and date in `config.yaml`. The `cache` option asks for a directory to save to and then exits, without loading a model or needing an API key. The `map-oa` option takes a `.adbas` cache, a `.oa.csv` file and an output directory, and imports the stops, services and trips from the cache (not the buses) using the settings in `config.yaml`. It writes a `.adbas-oa.csv` file with each stop alongside its nearest Output Area or, if you choose to invert polarity, a `.oa-adbas.csv` file with each Output Area alongside its nearest stop. A link longer than `max_distance_miles` in `config.yaml` (1 mile by default, measured as haversine distance) is not made, so that stop or Output Area is left out of the file.
+
+## Command-line arguments
+To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
+
+| Argument | Answers |
+| --- | --- |
+| `run`, `cache` or `map-oa` | The mode (given first, without `--`). |
+| `--cache FILE` / `--no-cache` | Which `.adbas` cache to load, if any (`run`). |
+| `--save-cache DIR` / `--no-save-cache` | Whether and where to save fetched data as a cache (`run`; `cache` takes `--save-cache` only). |
+| `--allocator agentic\|determ` | Which allocator to use (`run`). |
+| `--interface cli\|simulator` | Which interface to use (`run`). |
+| `--seed N` | The passenger generation seed, for either interface. |
+| `--adbas FILE`, `--oa-csv FILE`, `--output-dir DIR` | The input files and output directory (`map-oa`). |
+| `--invert-polarity` / `--no-invert-polarity` | Whether to write one row per Output Area (`map-oa`). |
+
+For example:
+```bash
+python main.py run --cache example_data/BRYL_20261209.adbas --allocator determ --interface simulator --seed 42
+python main.py map-oa --adbas example_data/BRYL_20261209.adbas --oa-csv example_data/Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv --no-invert-polarity --output-dir .
+```
+
 ## Configuration (`config.yaml`)
 `config.yaml` in the base directory controls the environment the simulation is built from, so you can change the scenario without editing any code.
 
@@ -52,6 +74,7 @@ By default, the system uses `deepseek-flash` (by DeepSeek) for its reasoning age
 | `environment` | `national_operator_code` | Four-character BODS operator code whose buses and trips are imported (default `BRYL`, Brylaine Travel). |
 | `environment` | `date` (`year`, `month`, `day`) | The day of operation to simulate. Timetables, buses and trips are fetched for this date. |
 | `environment` | `depot` (`latitude`, `longitude`) | The depot location buses start from and return to. |
+| `mapping` | `max_distance_miles` | The furthest a stop and Output Area can be apart and still be linked by `map-oa` (default `1.0`). |
 | `simulation` | `default_seed` | Default passenger generation seed, used when none is entered in the simulator. |
 
 For example, to simulate a different operator on a different day, change `national_operator_code` and `date`, and set the `depot` coordinates to that operator's depot. Cache files (`.adbas`) are specific to an operator and date, so use a matching cache or leave the cache prompt blank to fetch fresh data.
@@ -72,3 +95,12 @@ All other runs, you may run
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 python main.py
 ```
+
+# File Formats
+A number of file formats are used in the project. One of each can be found in `example_data`. These are described below:
+* `.adbas` - A cache file containing the environment for a given operator and date. This is created by the `cache` option in `main.py`, and is loaded when running the simulation. It contains all buses, trips, stops, and timetables for the operator on that day.
+* `.oa.csv` - A CSV file in the format `OA|URB_RUR|X|Y|POP` meaning `ONS Output Area | Urban/Rural | X coordinate | Y coordinate | Population`. This is used to define the population distribution for the simulation. The default file is `example_data\Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv`, which contains the population distribution for the UK. **This must be created manually, as it is heavily dependent on ONS data and the area being simulated.**
+* `.adbas-oa.csv` - A CSV file containing a mapping of Stops to ONS Output Areas. This is used to determine the urban density at each Stop, and is only required when manually generating passenger demand files.
+* `.oa-adbas.csv` - A `.adbas-oa.csv` file, which is grouped by the `OA` column and not the Stop's column. This is used to determine the nearest Stop to each Output Area, and is only required when manually generating passenger demand files.
+* `.adbas-simulation.json` - A JSON file containing the passenger demand for each Stop at each minute of the day.
+* `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run without a second prompt for the passenger demand file.
