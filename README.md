@@ -66,6 +66,25 @@ python main.py map-oa --adbas example_data/BRYL_20261209.adbas --oa-csv example_
 ## Configuration (`config.yaml`)
 `config.yaml` in the base directory controls the environment the simulation is built from, so you can change the scenario without editing any code.
 
+Any of its values can also be overridden from the command line. An override applies to that run only and leaves the file unchanged.
+
+| Argument | Overrides |
+| --- | --- |
+| `--model-platform NAME` | `model.platform` |
+| `--model-type NAME` | `model.type` |
+| `--context-window TOKENS` | `model.context_window` |
+| `--request-options YAML` | `model.request_options`, replaced as a whole (`"{}"` for none) |
+| `--operator CODE` | `environment.national_operator_code` |
+| `--date YYYY-MM-DD` | `environment.date` |
+| `--depot LAT LON` | `environment.depot` |
+| `--max-distance MILES` | `mapping.max_distance_miles` |
+| `--default-seed N` | `simulation.default_seed` |
+
+For example, to create a cache for a different day:
+```bash
+python main.py cache --date 2026-12-10 --save-cache example_data
+```
+
 | Section | Key | Purpose |
 | --- | --- | --- |
 | `model` | `platform`, `type` | The reasoning LLM, given as the names of `camel.types.ModelPlatformType` and `ModelType` members (default `OPENAI` / `GPT_5_MINI`). If `type` is not a `ModelType` member name, it is passed to the provider as a raw model name (e.g. `deepseek-chat`). If you change platform, set the matching API key in `.env`. |
