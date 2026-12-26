@@ -74,3 +74,11 @@ All other runs, you may run
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 python main.py
 ```
+
+# File Formats
+A number of file formats are used in the project. One of each can be found in `example_data`. These are described below:
+* `.adbas` - A cache file containing the environment for a given operator and date. This is created by the `cache` option in `main.py`, and is loaded when running the simulation. It contains all buses, trips, stops, and timetables for the operator on that day.
+* `.oa.csv` - A CSV file in the format `OA|URB_RUR|X|Y|POP` meaning `ONS Output Area | Urban/Rural | X coordinate | Y coordinate | Population`. This is used to define the population distribution for the simulation. The default file is `example_data\Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv`, which contains the population distribution for the UK.
+* `.adbas-oa.csv` - A CSV file containing a mapping of Calling Points to ONS Output Areas. This is used to determine the population at each Calling Point, and is only required when manually generating passenger demand files.
+* `.adbas-simulation.json` - A JSON file containing the passenger demand for each Calling Point at each minute of the day.
+* `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run without a second prompt for the passenger demand file.
