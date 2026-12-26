@@ -15,8 +15,8 @@ environment:
   national_operator_code: BRYL   # four-character BODS operator code (BRYL = Brylaine Travel, Boston, UK)
   date:                          # day of operation to simulate
     year: 2026
-    month: 1
-    day: 30
+    month: 12
+    day: 9
   depot:
     latitude: 52.952328          # where buses start/finish the day
     longitude: -0.045051
