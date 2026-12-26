@@ -30,11 +30,12 @@ def get_user_input(prompt = ">"):
         user_input += input("    | ")
     return user_input
 
-async def run_cli(cai : BusAllocatorProtocol, environment : Environment):
-    try:
-        seed = int(input("Enter passenger generation seed [36]: ").strip() or "36")
-    except ValueError:
-        seed = 36
+async def run_cli(cai : BusAllocatorProtocol, environment : Environment, seed: int | None = None):
+    if seed is None:
+        try:
+            seed = int(input("Enter passenger generation seed [36]: ").strip() or "36")
+        except ValueError:
+            seed = 36
     simulation_manager = SimulationManager(environment, cai, 600, seed=seed)
 
     print("\n=== Agentic DBA CLI ===")
