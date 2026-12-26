@@ -45,11 +45,13 @@ class ComputationalAgentInterface:
         Allocates trips within the given time threshold
         :param time_threshold: The time threshold for trip allocation
         """
-        allocated_buses = self._data.environment().find_buses_on_trips()
+        queued = {i for b in self._data.environment().buses.values()
+                  for i in (b.current_trip_id_queue or [])}
+        
         trips = [t.id for t in self._data.environment().trips.values()
                  if t.start_time(True) < time_threshold + self._data.environment().current_time
                  and t.end_time(True) > self._data.environment().current_time
-                 and not allocated_buses.get(t.id)]
+                 and t.id not in queued]
         if len(trips) == 0: return
         self._cra.allocate_bus(trips, self._data.environment().current_time)
 

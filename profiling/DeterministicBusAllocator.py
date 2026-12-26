@@ -26,11 +26,12 @@ class DeterministicBusAllocator:
         self._lock = threading.Lock()
 
     def allocate_relevant_trips(self, time_threshold: timedelta):
-        allocated_buses = self._data.environment().find_buses_on_trips()
+        queued = {i for b in self._data.environment().buses.values()
+                  for i in (b.current_trip_id_queue or [])}
         trips = [t for t in self._data.environment().trips.values()
                  if t.start_time(True) < time_threshold + self._data.environment().current_time
                  and t.end_time(True) > self._data.environment().current_time
-                 and not allocated_buses.get(t.id)]
+                 and t.id not in queued]
         if not trips: return
         self.__start_allocation_thread(trips)
 
@@ -91,7 +92,7 @@ class DeterministicBusAllocator:
             is_interline = len(best_bus.current_trip_id_queue) > 0
             best_bus.current_trip_id_queue.append(trip.id)
 
-        if is_interline: 
+        if is_interline:
             default_bus.emit(EventNames.INTERLINED)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
 
