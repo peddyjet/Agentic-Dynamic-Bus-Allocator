@@ -1,10 +1,10 @@
 import json
 import random
 from datetime import datetime
-from typing import Optional
-from camel.agents import ChatAgent
+from typing import Dict, List, Optional
 from camel.models import BaseModelBackend
 from reasoning.agents.QueueAgent import QueueAgent
+from reasoning.agents.ToolLimitedChatAgent import ToolLimitedChatAgent
 from reasoning.agents.prompts.asa_rejects import ASAReject
 from reasoning.agents.prompts.system_messages import SYSTEM_MESSAGES
 from reasoning.agents.tools.environment_tools import environment_tools
@@ -13,10 +13,11 @@ from reasoning.models.agent_exposed_data import AgentExposedData
 from reasoning.models.inputs import AllocationContext
 from reasoning.models.responses import AllocationResponse
 
+MAX_REJECTIONS = 5
 
 class AllocationSubAgent(QueueAgent):
     def __init__(self, name: str, model: BaseModelBackend, data : AgentExposedData):
-        super().__init__(agent=ChatAgent(
+        super().__init__(agent=ToolLimitedChatAgent(
             system_message=SYSTEM_MESSAGES["asa"],
             model=model,
             tools=environment_tools(self)
@@ -24,18 +25,38 @@ class AllocationSubAgent(QueueAgent):
         self._environment = data.environment
         self._incidents = data.incident_store
 
+        # Every rejection so far for each trip being allocated, as the agent itself is stateless
+        self._rejections : Dict[int, List[str]] = {}
+
         # Events
         self.actuate_allox = None
         self.cancel_trip = None
 
     def allocate_bus(self, trip_id: int, time: str, note=""):
+        self._rejections.pop(trip_id, None)
+        return self.__request_allocation(trip_id, time, note)
+
+    def __request_allocation(self, trip_id: int, time: str, note=""):
         future = self._create_future()
         self._enqueue(("step", lambda: self.__get_prompt(trip_id, datetime.fromisoformat(time), note).model_dump_json(), future))
         return future
 
-    def reject(self, reason: ASAReject, bus_id: int, trip_id: int, conflicting_trip_id: int | None = None):
-        note = str(reason).format(bus_id=bus_id, trip_id=trip_id, conflicting_trip_id=conflicting_trip_id)
-        return self.allocate_bus(trip_id, self._environment().current_time.isoformat(), note)
+    def reject(self, trip_id: int, reasons: List[str]):
+        """
+        Asks the agent to reallocate a trip, given every rejection so far. After MAX_REJECTIONS failed allocations, the
+        trip is left unallocated, meaning it is picked up again by the next periodic allocation.
+        :param trip_id: The trip ID to reallocate
+        :param reasons: Why the latest allocation was rejected, with one entry for each rejected bus
+        """
+        history = self._rejections.setdefault(trip_id, [])
+        history.append("\n".join(reasons))
+
+        if len(history) >= MAX_REJECTIONS:
+            self._log_message(f"Giving up on trip {trip_id} for now, after {len(history)} rejected allocations")
+            self._rejections.pop(trip_id)
+            return None
+
+        return self.__request_allocation(trip_id, self._environment().current_time.isoformat(), "\n".join(history))
 
     def __get_prompt(self, trip_id: int, time: datetime, note=""):
         raw = self._environment().find_buses_on_trips()
@@ -55,12 +76,19 @@ class AllocationSubAgent(QueueAgent):
             error : Optional[ASAReject] = self.cancel_trip(result.trip_id)
             if error is not None:
                 self._log_message(f"Rejecting cancellation due to {error.name}")
-                self.reject(error, result.buses[0], result.trip_id)
+                self.reject(result.trip_id, [str(error).format(trip_id=result.trip_id, bus_id=None)])
                 return
+            self._rejections.pop(result.trip_id, None)
             return
 
+        reasons = []
         for bus_id in result.buses:
             error, error_trip = self.actuate_allox(bus_id, result.trip_id)
             if error is not None:
                 self._log_message(f"Rejecting bus {bus_id} due to {error.name}")
-                self.reject(error, bus_id, result.trip_id, error_trip)
+                reasons.append(str(error).format(bus_id=bus_id, trip_id=result.trip_id, conflicting_trip_id=error_trip))
+
+        if reasons:
+            self.reject(result.trip_id, reasons)
+        else:
+            self._rejections.pop(result.trip_id, None)

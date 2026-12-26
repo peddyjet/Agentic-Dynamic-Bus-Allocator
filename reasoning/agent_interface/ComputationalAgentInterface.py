@@ -16,7 +16,7 @@ from reasoning.environment.IncidentStore import IncidentStore
 from reasoning.models.agent_exposed_data import AgentExposedData
 from reasoning.models.incident import Incident, TimeStampedIncident
 from reasoning.models.inputs import SimplifiedAllocationContext, IncidentHandlingReferral
-from haversine import haversine
+from reasoning.agents.tools.distance_calculator import distance_calculator
 from reasoning.models.timetabling import Trip
 
 
@@ -45,11 +45,13 @@ class ComputationalAgentInterface:
         Allocates trips within the given time threshold
         :param time_threshold: The time threshold for trip allocation
         """
-        allocated_buses = self._data.environment().find_buses_on_trips()
+        queued = {i for b in self._data.environment().buses.values()
+                  for i in (b.current_trip_id_queue or [])}
+        
         trips = [t.id for t in self._data.environment().trips.values()
                  if t.start_time(True) < time_threshold + self._data.environment().current_time
                  and t.end_time(True) > self._data.environment().current_time
-                 and not allocated_buses.get(t.id)]
+                 and t.id not in queued]
         if len(trips) == 0: return
         self._cra.allocate_bus(trips, self._data.environment().current_time)
 
@@ -248,7 +250,7 @@ class ComputationalAgentInterface:
                 if queued_trip.start_time(True) < trip.end_time(True) and queued_trip.end_time(True) > trip.start_time(True):
                     return ASAReject.BusConflict, queued_trip_id
 
-                if not self.__validate_distance(queued_trip, trip, kmh=32):
+                if not self.__validate_distance(queued_trip, trip):
                     return ASAReject.CannotDeadrun, queued_trip_id
 
         return None, None
@@ -265,12 +267,12 @@ class ComputationalAgentInterface:
         return {agent_name: agent.queue_size() for agent_name, agent in agents.items()}
 
     @staticmethod
-    def __validate_distance(trip_a : Trip, trip_b : Trip, kmh : float = 32):
+    def __validate_distance(trip_a : Trip, trip_b : Trip):
         """
-        Finds if it is viable to deadrun between two trips, based on the distance between their starts and finishes.
+        Finds if it is viable to deadrun between two trips, based on the travel time between their starts and finishes.
+        This is the same travel time agents are given by calculate_distance.
         :param trip_a: The first trip to check
         :param trip_b: The second trip to check
-        :param kmh: The average kilometres per hour to assume
         :return true if it is viable, false otherwise
         """
         sooner = trip_a if trip_a.start_time(True) < trip_b.start_time(True) else trip_b
@@ -279,6 +281,5 @@ class ComputationalAgentInterface:
         a = sooner.calling_points[-1].stop
         b = later.calling_points[0].stop
 
-        km = haversine((a.latitude, a.longitude), (b.latitude, b.longitude))
         time_diff = later.start_time(True) - sooner.end_time(True)
-        return timedelta(hours=km / kmh) < time_diff
+        return timedelta(seconds=float(distance_calculator(a, b))) <= time_diff

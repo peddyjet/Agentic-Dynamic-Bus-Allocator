@@ -177,6 +177,7 @@ class SimulationManager:
             trip = self._environment.trips[queue[0]]
             # If the trip has (or should have) finished,
             if current_time >= trip.end_time(as_date=True) + delay:
+                self.__serve_due_calls(bus, trip)
                 queue.pop(0)
                 self._no_show_notified.add(trip.id)
                 self._stranding_notified.discard((bus.id, trip.id))
@@ -208,22 +209,15 @@ class SimulationManager:
             else:
                 bus.current_stop_id = self.__run_deadrun(bus, trip, current_time)
 
-        new_stop = bus.current_stop_id
-        if new_stop is not None and new_stop != original_stop and current_trip is not None:
-            self._handle_stop_arrival(bus, new_stop, current_trip)
+            if current_trip is not None:
+               self.__serve_due_calls(bus, current_trip)
 
         return bus.current_stop_id != original_stop or len(queue) != original_queue_len
 
-    def _handle_stop_arrival(self, bus: Bus, stop_id: int, trip: Trip):
+    def _handle_stop_arrival(self, bus: Bus, calling_point, trip: Trip):
+        stop_id = calling_point.stop.id
         stop = self._environment.stops.get(stop_id)
         if stop is None or stop.is_depot:
-            return
-
-        now = self._environment.current_time
-        delay = timedelta(seconds=bus.delay_seconds)
-        cp = next((c for c in reversed(trip.calling_points)
-                   if c.stop.id == stop_id and c.timestamp + delay <= now), None)
-        if cp is None:
             return
 
         default_bus.emit(EventNames.DELAY_RECORDED, delay_seconds=bus.delay_seconds)
@@ -233,12 +227,12 @@ class SimulationManager:
         bus.current_passengers = round(max(0.0, bus.current_passengers * (1.0 - alight_fraction)))
 
         remaining = bus.capacity - bus.current_passengers
-        boarded = round(min(cp.waiting_passengers, remaining))
+        boarded = round(min(calling_point.waiting_passengers, remaining))
         bus.current_passengers += boarded
-        cp.waiting_passengers = max(0.0, cp.waiting_passengers - boarded)
+        calling_point.waiting_passengers = max(0.0, calling_point.waiting_passengers - boarded)
 
-        if cp.waiting_passengers > 0 and bus.current_passengers >= bus.capacity:
-            left_behind = round(cp.waiting_passengers)
+        if calling_point.waiting_passengers > 0 and bus.current_passengers >= bus.capacity:
+            left_behind = round(calling_point.waiting_passengers)
             key = (bus.id, trip.id)
             if key not in self._stranding_notified:
                 self._stranding_notified.add(key)
@@ -258,6 +252,16 @@ class SimulationManager:
             else:
                 break
         return last_stop_id
+
+    def __serve_due_calls(self, bus: Bus, trip: Trip):
+        now = self._environment.current_time
+        delay = timedelta(seconds=bus.delay_seconds)
+        for cp in trip.calling_points:
+            if cp.timestamp + delay > now:
+                break
+            if not cp.served:
+                cp.served = True
+                self._handle_stop_arrival(bus, cp, trip)
 
     def __run_deadrun(self, bus: Bus, trip: Trip, current_time: datetime):
         first_stop = trip.calling_points[0].stop

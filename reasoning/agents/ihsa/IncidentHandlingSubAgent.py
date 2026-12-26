@@ -1,9 +1,9 @@
 import json
 from datetime import datetime
-from camel.agents import ChatAgent
 from camel.models import BaseModelBackend
 from camel.toolkits import FunctionTool
 from reasoning.agents.QueueAgent import QueueAgent
+from reasoning.agents.ToolLimitedChatAgent import ToolLimitedChatAgent
 from reasoning.agents.prompts.asa_rejects import ASAReject
 from reasoning.agents.prompts.ihsa_rejects import IHSAReject
 from reasoning.agents.prompts.system_messages import SYSTEM_MESSAGES
@@ -14,7 +14,7 @@ from reasoning.models.responses import IncidentResponse
 
 class IncidentHandlingSubAgent(QueueAgent):
     def __init__(self, name: str, model: BaseModelBackend, data: AgentExposedData):
-        super().__init__(agent=ChatAgent(
+        super().__init__(agent=ToolLimitedChatAgent(
             system_message=SYSTEM_MESSAGES["ihsa"],
             model=model,
             tools=[

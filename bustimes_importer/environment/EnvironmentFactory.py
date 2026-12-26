@@ -91,7 +91,9 @@ class EnvironmentFactory:
 
     def _get_trip(self, trip_id : int) -> TripInstance | None:
         trip_json = self._client.get_json(f"trips/{trip_id}/")
-        if trip_json["service"]["id"] is None:
+        # Trips not linked to a service can have either a null service, or a service with a null ID.
+        service = trip_json["service"]
+        if service is None or service["id"] is None:
             return None
 
         return TypeAdapter(TripInstance).validate_python(trip_json)
