@@ -155,8 +155,9 @@ def map_output_areas(args: argparse.Namespace):
     with open(oacsv_path, "r", encoding="utf-8-sig") as f:
         oacsv_contents = f.read()
 
-    oacsv_to_adbasoacsv(adbas_contents, oacsv_contents, output_directory, load_config()["environment"],
-                        invert_polarity)
+    config = load_config()
+    oacsv_to_adbasoacsv(adbas_contents, oacsv_contents, output_directory, config["environment"],
+                        invert_polarity, config.get("mapping", {}).get("max_distance_miles", 1.0))
 
 
 def choose_mode() -> str:

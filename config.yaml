@@ -21,6 +21,10 @@ environment:
     latitude: 52.952328          # where buses start/finish the day
     longitude: -0.045051
 
+# Linking stops to Output Areas (the map-oa mode).
+mapping:
+  max_distance_miles: 1.0        # links longer than this are left out
+
 # Passenger simulation.
 simulation:
   default_seed: 36               # default passenger generation seed
