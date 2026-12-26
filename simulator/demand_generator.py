@@ -19,4 +19,5 @@ def generate_demand(environment: Environment, seed: int):
             rng = np.random.default_rng([seed, trip.id, index])
             cp.drawn_passengers = int(rng.poisson(cp.expected_passengers))
             cp.released = False
+            cp.served = False
             cp.waiting_passengers = 0.0

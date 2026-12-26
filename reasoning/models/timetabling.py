@@ -27,7 +27,8 @@ class Trip(BaseModel):
         timestamp: datetime
         expected_passengers: float = 0.0
         drawn_passengers: int = 0
-        released: bool = False
+        released: bool = False # If the bus should have already left this stop
+        served: bool = False # If the bus has served this stop
         waiting_passengers: float = 0.0
 
         def average_pax(self):
@@ -56,7 +57,7 @@ class Trip(BaseModel):
         else:
             return self.calling_points[len(self.calling_points) - 1].timestamp.strftime("%H:%M:%S") \
                 if len(self.calling_points) > 0 else (datetime(year=1970, month=1, day=1)).strftime("%H:%M:%S")
-    
+
     def make_llm_friendly(self):
         start_time = self.start_time()
         end_time = self.end_time()
