@@ -2,10 +2,10 @@ import asyncio
 import json
 from datetime import datetime
 from typing import List
-from camel.agents import ChatAgent
 from camel.models import BaseModelBackend
 from camel.toolkits import FunctionTool
 from reasoning.agents.QueueAgent import QueueAgent
+from reasoning.agents.ToolLimitedChatAgent import ToolLimitedChatAgent
 from reasoning.agents.prompts.cra_rejects import CRAReject
 from reasoning.agents.prompts.system_messages import SYSTEM_MESSAGES
 from reasoning.agents.tools.environment_tools import environment_tools, allocated_buses_tool
@@ -15,7 +15,7 @@ from reasoning.models.inputs import CRAInput, IncidentHandlingReferral
 
 class CentralReasoningAgent(QueueAgent):
     def __init__(self, model: BaseModelBackend, data: AgentExposedData):
-        super().__init__(agent=ChatAgent(
+        super().__init__(agent=ToolLimitedChatAgent(
             system_message=SYSTEM_MESSAGES["cra"],
             model=model,
             tools=environment_tools(self) + [allocated_buses_tool(self),
