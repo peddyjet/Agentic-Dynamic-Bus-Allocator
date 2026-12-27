@@ -1,5 +1,7 @@
-"""The modes which only create files: cache, map-oa, stop-demand and simulation."""
+"""The modes which only create files: cache, map-oa, stop-demand, simulation and adbas2."""
 import argparse
+import os
+import zipfile
 
 from bustimes_importer.environment.BusTimesApiClient import BusTimesApiClient
 from bustimes_importer.environment.CacheWritingClient import CacheWritingClient
@@ -83,3 +85,19 @@ def create_simulation(args: argparse.Namespace):
     stop_demand_to_simulation(adbas_contents, stop_demand_contents, adbas_oa_contents, output_directory,
                               config["environment"], config["demand"], config["passenger_flow"],
                               config["trip_distance"], seed)
+
+
+def create_adbas2(args: argparse.Namespace):
+    """Zip a .adbas cache and a .adbas-simulation.json file together as a .adbas2 file."""
+    adbas_path = args.adbas or prompt_for_file(".adbas cache", ".adbas")
+    simulation_path = args.simulation or prompt_for_file(".adbas-simulation.json", ".adbas-simulation.json")
+    output_directory = args.output_dir
+    if output_directory is None:
+        output_directory = prompt_for_directory("the .adbas2 file")
+
+    name = os.path.splitext(os.path.basename(adbas_path))[0]
+    output_file_path = os.path.join(output_directory, f"{name}.adbas2")
+    with zipfile.ZipFile(output_file_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in (adbas_path, simulation_path):
+            archive.write(path, os.path.basename(path))
+    print(f"Saved {output_file_path}")

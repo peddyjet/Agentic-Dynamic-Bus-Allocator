@@ -8,7 +8,8 @@ def prompt_for_mode() -> str:
     while True:
         choice = input("Please type 'run' to start the system, 'cache' to only create a .adbas cache, "
                        "'map-oa' to map stops and Output Areas, 'stop-demand' to compute the demand at each stop, "
-                       "or 'simulation' to create the passenger simulation data: ")
+                       "'simulation' to create the passenger simulation data, "
+                       "or 'adbas2' to bundle a cache and its simulation data: ")
         if choice in MODES:
             return choice
         print("Invalid option. Please try again.")

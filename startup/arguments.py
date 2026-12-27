@@ -7,7 +7,7 @@ import yaml
 
 from startup.config import DAYS
 
-MODES = ("run", "cache", "map-oa", "stop-demand", "simulation")
+MODES = ("run", "cache", "map-oa", "stop-demand", "simulation", "adbas2")
 
 
 def existing_directory(path: str) -> str:
@@ -75,13 +75,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     "any question left unanswered is asked interactively.")
     parser.add_argument("mode", nargs="?", choices=MODES,
                         help="run the system, only create a .adbas cache, map stops and Output Areas, "
-                             "compute the demand at each stop, or create the passenger simulation data")
+                             "compute the demand at each stop, create the passenger simulation data, "
+                             "or bundle a cache and its simulation data into a .adbas2 file")
 
     _add_run_arguments(parser)
     _add_saving_arguments(parser)
     _add_mapping_arguments(parser)
     _add_demand_arguments(parser)
     _add_simulation_arguments(parser)
+    _add_bundle_arguments(parser)
     _add_config_overrides(parser)
 
     args = parser.parse_args(argv)
@@ -138,6 +140,12 @@ def _add_simulation_arguments(parser: argparse.ArgumentParser):
                             help=".adbas-stop-demand.csv file of the demand at each stop")
     simulation.add_argument("--adbas-oa", type=existing_file(".adbas-oa.csv"), metavar="FILE",
                             help=".adbas-oa.csv file of each stop's nearest Output Area")
+
+
+def _add_bundle_arguments(parser: argparse.ArgumentParser):
+    bundle = parser.add_argument_group("adbas2 mode (also takes --adbas and --output-dir)")
+    bundle.add_argument("--simulation", type=existing_file(".adbas-simulation.json"), metavar="FILE",
+                        help=".adbas-simulation.json file to bundle with the cache")
 
 
 def _add_config_overrides(parser: argparse.ArgumentParser):

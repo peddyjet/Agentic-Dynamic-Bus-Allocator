@@ -6,7 +6,7 @@ if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from startup.arguments import parse_args
-from startup.data_modes import create_cache, create_simulation, create_stop_demand, map_output_areas
+from startup.data_modes import create_adbas2, create_cache, create_simulation, create_stop_demand, map_output_areas
 from startup.prompts import prompt_for_mode
 from startup.run_mode import run_system
 
@@ -16,6 +16,7 @@ DATA_MODES = {
     "map-oa": map_output_areas,
     "stop-demand": create_stop_demand,
     "simulation": create_simulation,
+    "adbas2": create_adbas2,
 }
 
 

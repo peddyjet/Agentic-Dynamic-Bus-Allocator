@@ -47,24 +47,27 @@ The `stop-demand` option creates a `.adbas-stop-demand.csv` file for a target en
 
 The `simulation` option creates a `.adbas-simulation.json` file from the target's `.adbas` cache, `.adbas-stop-demand.csv` file and `.adbas-oa.csv` file (not inverted). The operator and date in `config.yaml` must match the cache. Boarding follows the stop demand, the day of the week and, for services with more or fewer than two trips a day, the time of day; how far those passengers ride follows `trip_distance`. A stop's demand for an hour is shared between those trips leaving it in that hour. A service with exactly two trips a day is treated as a school, contract or other special service: on the earlier trip pick ups are even and about 80% ride to the last stop, and the later trip is the reverse. The same seed gives the same file.
 
+The `adbas2` option zips a `.adbas` cache and a `.adbas-simulation.json` file into a `.adbas2` file, named after the cache.
+
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
 
 | Argument | Answers |
 | --- | --- |
-| `run`, `cache`, `map-oa`, `stop-demand` or `simulation` | The mode (given first, without `--`). |
+| `run`, `cache`, `map-oa`, `stop-demand`, `simulation` or `adbas2` | The mode (given first, without `--`). |
 | `--cache FILE` / `--no-cache` | Which `.adbas` cache to load, if any (`run`). |
 | `--save-cache DIR` / `--no-save-cache` | Whether and where to save fetched data as a cache (`run`; `cache` takes `--save-cache` only). |
 | `--allocator agentic\|determ` | Which allocator to use (`run`). |
 | `--interface cli\|simulator` | Which interface to use (`run`). |
 | `--seed N` | The passenger generation seed, for either interface or `simulation`. |
-| `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`, `simulation`). |
+| `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`, `simulation`, `adbas2`). |
 | `--oa-csv FILE` | The Output Area file (`map-oa`). |
 | `--invert-polarity` / `--no-invert-polarity` | Whether to write one row per Output Area (`map-oa`). |
 | `--oa-adbas FILE` | The target's mapping file (`stop-demand`). |
 | `--other ADBAS OA_ADBAS` | Another environment's cache and mapping, repeated for each one (`stop-demand`). |
 | `--stop-demand FILE` | The target's stop demand file (`simulation`). |
 | `--adbas-oa FILE` | The target's stop mapping file, for urban or rural status (`simulation`). |
+| `--simulation FILE` | The simulation file to bundle (`adbas2`). |
 
 For example:
 ```bash
@@ -72,6 +75,7 @@ python main.py run --cache example_data/BRYL_20261209.adbas --allocator determ -
 python main.py map-oa --adbas example_data/BRYL_20261209.adbas --oa-csv example_data/Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv --no-invert-polarity --output-dir .
 python main.py stop-demand --adbas target.adbas --oa-adbas target.oa-adbas.csv --other other1.adbas other1.oa-adbas.csv --other other2.adbas other2.oa-adbas.csv --output-dir .
 python main.py simulation --adbas target.adbas --stop-demand target.adbas-stop-demand.csv --adbas-oa target.adbas-oa.csv --output-dir .
+python main.py adbas2 --adbas target.adbas --simulation target.adbas-simulation.json --output-dir .
 ```
 
 ## Configuration (`config.yaml`)
