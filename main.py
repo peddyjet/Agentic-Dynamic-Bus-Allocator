@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from camel.models import ModelFactory
 from camel.types import ModelPlatformType, ModelType
 from camel.configs import ChatGPTConfig
+from demand_modelling.adbas_to_stop_demand import adbas_to_stop_demand
 from demand_modelling.oacsv_to_adbasoacsv import oacsv_to_adbasoacsv
 from bustimes_importer.environment.EnvironmentFactory import EnvironmentFactory
 from profiling.DeterministicBusAllocator import DeterministicBusAllocator
@@ -41,6 +42,8 @@ CONFIG_OVERRIDES = {
     "depot": ("environment", "depot"),
     "max_distance": ("mapping", "max_distance_miles"),
     "default_seed": ("simulation", "default_seed"),
+    "yearly_urban_rides": ("demand", "yearly_urban_rides"),
+    "yearly_rural_rides": ("demand", "yearly_rural_rides"),
 }
 
 
@@ -123,8 +126,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Agentic Dynamic Bus Allocator. Each argument answers one of the program's questions; "
                     "any question left unanswered is asked interactively.")
-    parser.add_argument("mode", nargs="?", choices=("run", "cache", "map-oa"),
-                        help="run the system, only create a .adbas cache, or map stops and Output Areas")
+    parser.add_argument("mode", nargs="?", choices=("run", "cache", "map-oa", "stop-demand"),
+                        help="run the system, only create a .adbas cache, map stops and Output Areas, "
+                             "or compute the demand at each stop")
 
     run = parser.add_argument_group("run mode")
     cache = run.add_mutually_exclusive_group()
@@ -142,13 +146,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     save.add_argument("--no-save-cache", action="store_true",
                       help="do not save a cache (run mode only)")
 
-    mapping = parser.add_argument_group("map-oa mode")
-    mapping.add_argument("--adbas", type=existing_file(".adbas"), metavar="FILE", help=".adbas cache to map")
+    mapping = parser.add_argument_group("map-oa and stop-demand modes")
+    mapping.add_argument("--adbas", type=existing_file(".adbas"), metavar="FILE", help=".adbas cache to read")
     mapping.add_argument("--oa-csv", type=existing_file(".oa.csv"), metavar="FILE", help=".oa.csv file to map")
     mapping.add_argument("--invert-polarity", action=argparse.BooleanOptionalAction,
                          help="write one row per Output Area instead of per stop")
     mapping.add_argument("--output-dir", type=existing_directory, metavar="DIR",
-                         help="directory to save the mapping to")
+                         help="directory to save the output file to")
+
+    demand = parser.add_argument_group("stop-demand mode (also takes --adbas and --output-dir)")
+    demand.add_argument("--oa-adbas", type=existing_file(".oa-adbas.csv"), metavar="FILE",
+                        help=".oa-adbas.csv file of each Output Area's nearest stop")
+    demand.add_argument("--other", nargs=2, action="append", metavar=("ADBAS", "OA_ADBAS"),
+                        help="another environment's .adbas cache and .oa-adbas.csv file (repeat for each one)")
 
     overrides = parser.add_argument_group("config.yaml overrides",
                                           "Each replaces a value from config.yaml for this run only.")
@@ -163,8 +173,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                            help="environment.depot")
     overrides.add_argument("--max-distance", type=float, metavar="MILES", help="mapping.max_distance_miles")
     overrides.add_argument("--default-seed", type=int, metavar="N", help="simulation.default_seed")
+    overrides.add_argument("--yearly-urban-rides", type=float, metavar="RIDES", help="demand.yearly_urban_rides")
+    overrides.add_argument("--yearly-rural-rides", type=float, metavar="RIDES", help="demand.yearly_rural_rides")
 
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    for adbas, oa_adbas in args.other or []:
+        for path, extension in ((adbas, ".adbas"), (oa_adbas, ".oa-adbas.csv")):
+            try:
+                existing_file(extension)(path)
+            except argparse.ArgumentTypeError as error:
+                parser.error(f"argument --other: {error}")
+    return args
 
 
 def save_cache(api_client: CacheWritingClient, env_config: dict, path: str | None = None):
@@ -220,11 +239,48 @@ def map_output_areas(args: argparse.Namespace):
                         invert_polarity, config.get("mapping", {}).get("max_distance_miles", 1.0))
 
 
+def prompt_for_other_environments() -> list[tuple[str, str]]:
+    others = []
+    while True:
+        adbas = input("Enter path to another environment's .adbas cache file (leave blank to finish): ")
+        if not adbas:
+            return others
+        if not (adbas.endswith(".adbas") and os.path.isfile(adbas)):
+            print("Error: not an existing .adbas file.")
+            continue
+        others.append((adbas, prompt_for_file("its .oa-adbas.csv", ".oa-adbas.csv")))
+
+
+def create_stop_demand(args: argparse.Namespace):
+    adbas_path = args.adbas or prompt_for_file(".adbas cache", ".adbas")
+    oa_adbas_path = args.oa_adbas or prompt_for_file(".oa-adbas.csv", ".oa-adbas.csv")
+    others = args.other if args.other is not None else prompt_for_other_environments()
+    output_directory = args.output_dir
+    if output_directory is None:
+        output_directory = input("Enter directory to save the .adbas-stop-demand.csv file to: ")
+        while not os.path.isdir(output_directory):
+            output_directory = input("Error: enter directory to save the .adbas-stop-demand.csv file to: ")
+
+    with open(adbas_path, "rb") as f:
+        adbas_contents = f.read()
+    with open(oa_adbas_path, "r", encoding="utf-8-sig") as f:
+        oa_adbas_contents = f.read()
+
+    others_contents = []
+    for other_adbas_path, other_oa_adbas_path in others:
+        with open(other_adbas_path, "rb") as adbas_file, open(other_oa_adbas_path, "r", encoding="utf-8-sig") as oa_file:
+            others_contents.append((adbas_file.read(), oa_file.read()))
+
+    config = load_config(args)
+    adbas_to_stop_demand(adbas_contents, oa_adbas_contents, others_contents, output_directory,
+                         config["environment"], config["demand"])
+
+
 def choose_mode() -> str:
     while True:
         choice = input("Please type 'run' to start the system, 'cache' to only create a .adbas cache, "
-                       "or 'map-oa' to map stops and Output Areas: ")
-        if choice in ("run", "cache", "map-oa"):
+                       "'map-oa' to map stops and Output Areas, or 'stop-demand' to compute the demand at each stop: ")
+        if choice in ("run", "cache", "map-oa", "stop-demand"):
             return choice
         print("Invalid option. Please try again.")
         print()
@@ -238,6 +294,9 @@ async def main():
         return
     if mode == "map-oa":
         map_output_areas(args)
+        return
+    if mode == "stop-demand":
+        create_stop_demand(args)
         return
 
     print("Loading Dotenv... (1/4)")
