@@ -43,7 +43,7 @@ By default, the system uses `deepseek-flash` (by DeepSeek) for its reasoning age
 
 When the program starts, type `run` to use the system, or `cache` to only create a `.adbas` cache for the operator and date in `config.yaml`. The `cache` option asks for a directory to save to and then exits, without loading a model or needing an API key. The `map-oa` option takes a `.adbas` cache, a `.oa.csv` file and an output directory, and imports the stops, services and trips from the cache (not the buses) using the settings in `config.yaml`. It writes a `.adbas-oa.csv` file with each stop alongside its nearest Output Area or, if you choose to invert polarity, a `.oa-adbas.csv` file with each Output Area alongside its nearest stop. A link longer than `max_distance_miles` in `config.yaml` (1 mile by default, measured as haversine distance) is not made, so that stop or Output Area is left out of the file.
 
-The `stop-demand` option creates a `.adbas-stop-demand.csv` file for a target environment, using other environments alongside it. It takes the target's `.adbas` cache, `.oa-adbas.csv` file and `.adbas-oa.csv` file, then a `.adbas` cache and `.oa-adbas.csv` file for each other environment, and an output directory. The operator and date in `config.yaml` must match the target cache; those of the other caches are read from the caches themselves.
+The `stop-demand` option creates a `.adbas-stop-demand.csv` file for a target environment, using other environments alongside it. It takes the target's `.adbas` cache and `.oa-adbas.csv` file, then a `.adbas` cache and `.oa-adbas.csv` file for each other environment, and an output directory. The operator and date in `config.yaml` must match the target cache; those of the other caches are read from the caches themselves.
 
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
@@ -59,14 +59,14 @@ To help with automating parts of ADBAS, a set of CLI arguments are provided. Eve
 | `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`). |
 | `--oa-csv FILE` | The Output Area file (`map-oa`). |
 | `--invert-polarity` / `--no-invert-polarity` | Whether to write one row per Output Area (`map-oa`). |
-| `--oa-adbas FILE`, `--adbas-oa FILE` | The target's mapping files (`stop-demand`). |
+| `--oa-adbas FILE` | The target's mapping file (`stop-demand`). |
 | `--other ADBAS OA_ADBAS` | Another environment's cache and mapping, repeated for each one (`stop-demand`). |
 
 For example:
 ```bash
 python main.py run --cache example_data/BRYL_20261209.adbas --allocator determ --interface simulator --seed 42
 python main.py map-oa --adbas example_data/BRYL_20261209.adbas --oa-csv example_data/Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv --no-invert-polarity --output-dir .
-python main.py stop-demand --adbas target.adbas --oa-adbas target.oa-adbas.csv --adbas-oa target.adbas-oa.csv --other other1.adbas other1.oa-adbas.csv --other other2.adbas other2.oa-adbas.csv --output-dir .
+python main.py stop-demand --adbas target.adbas --oa-adbas target.oa-adbas.csv --other other1.adbas other1.oa-adbas.csv --other other2.adbas other2.oa-adbas.csv --output-dir .
 ```
 
 ## Configuration (`config.yaml`)
@@ -130,6 +130,6 @@ A number of file formats are used in the project. One of each can be found in `e
 * `.oa.csv` - A CSV file in the format `OA|URB_RUR|X|Y|POP` meaning `ONS Output Area | Urban/Rural | X coordinate | Y coordinate | Population`. This is used to define the population distribution for the simulation. The default file is `example_data\Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv`, which contains the population distribution for the UK. **This must be created manually, as it is heavily dependent on ONS data and the area being simulated.**
 * `.adbas-oa.csv` - A CSV file containing a mapping of Stops to ONS Output Areas. This is used to determine the urban density at each Stop, and is only required when manually generating passenger demand files.
 * `.oa-adbas.csv` - A `.adbas-oa.csv` file, which is grouped by the `OA` column and not the Stop's column. This is used to determine the nearest Stop to each Output Area, and is only required when manually generating passenger demand files.
-* `.adbas-stop-demand.csv` - A CSV file containing the passenger demand value for each Stop across the day. This is used to generate the `.adbas-simulation.json` file, and is only required when manually generating passenger demand files. Computing it requires the target's `.adbas`, `.oa-adbas.csv` and `.adbas-oa.csv`, plus a `.adbas` and `.oa-adbas.csv` for each other environment.
+* `.adbas-stop-demand.csv` - A CSV file containing the passenger demand value for each Stop across the day. This is used to generate the `.adbas-simulation.json` file, and is only required when manually generating passenger demand files. Computing it requires a `.adbas` and `.oa-adbas.csv` for the target and for each other environment.
 * `.adbas-simulation.json` - A JSON file containing the passenger demand for each Calling Point at each minute of the day.
 * `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run without a second prompt for the passenger demand file.

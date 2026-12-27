@@ -157,8 +157,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     demand = parser.add_argument_group("stop-demand mode (also takes --adbas and --output-dir)")
     demand.add_argument("--oa-adbas", type=existing_file(".oa-adbas.csv"), metavar="FILE",
                         help=".oa-adbas.csv file of each Output Area's nearest stop")
-    demand.add_argument("--adbas-oa", type=existing_file(".adbas-oa.csv"), metavar="FILE",
-                        help=".adbas-oa.csv file of each stop's nearest Output Area")
     demand.add_argument("--other", nargs=2, action="append", metavar=("ADBAS", "OA_ADBAS"),
                         help="another environment's .adbas cache and .oa-adbas.csv file (repeat for each one)")
 
@@ -256,7 +254,6 @@ def prompt_for_other_environments() -> list[tuple[str, str]]:
 def create_stop_demand(args: argparse.Namespace):
     adbas_path = args.adbas or prompt_for_file(".adbas cache", ".adbas")
     oa_adbas_path = args.oa_adbas or prompt_for_file(".oa-adbas.csv", ".oa-adbas.csv")
-    adbas_oa_path = args.adbas_oa or prompt_for_file(".adbas-oa.csv", ".adbas-oa.csv")
     others = args.other if args.other is not None else prompt_for_other_environments()
     output_directory = args.output_dir
     if output_directory is None:
@@ -268,8 +265,6 @@ def create_stop_demand(args: argparse.Namespace):
         adbas_contents = f.read()
     with open(oa_adbas_path, "r", encoding="utf-8-sig") as f:
         oa_adbas_contents = f.read()
-    with open(adbas_oa_path, "r", encoding="utf-8-sig") as f:
-        adbas_oa_contents = f.read()
 
     others_contents = []
     for other_adbas_path, other_oa_adbas_path in others:
@@ -277,7 +272,7 @@ def create_stop_demand(args: argparse.Namespace):
             others_contents.append((adbas_file.read(), oa_file.read()))
 
     config = load_config(args)
-    adbas_to_stop_demand(adbas_contents, oa_adbas_contents, adbas_oa_contents, others_contents, output_directory,
+    adbas_to_stop_demand(adbas_contents, oa_adbas_contents, others_contents, output_directory,
                          config["environment"], config["demand"])
 
 

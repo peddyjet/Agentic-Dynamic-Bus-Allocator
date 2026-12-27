@@ -72,7 +72,6 @@ def find_target_trip_proportion(target_environment: Environment, target_oa_to_st
 
 
 def compute_stop_demand(target_environment: Environment, target_oa_to_stop: List[OAStopLink],
-                        target_stop_to_oa: List[OAStopLink],
                         others: List[Tuple[Environment, List[OAStopLink]]],
                         yearly_urban_rides: float, yearly_rural_rides: float) -> List[Tuple[int, float]]:
     """Computes the demand of each stop, based off the proportion of trips from that output area towards the target operator, and the rurality of the region."""
@@ -83,45 +82,32 @@ def compute_stop_demand(target_environment: Environment, target_oa_to_stop: List
         if record.output_area not in oa_proportions:
             oa_proportions[record.output_area] = find_target_trip_proportion(target_environment, target_oa_to_stop,
                                                                              record.output_area, others)
-
-    # Next, find the rurality of each stop in a dictionary
-    stop_rurality = {}
-    for record in target_stop_to_oa:
-        if record.stop_id not in stop_rurality:
-            stop_rurality[record.stop_id] = record.urban_rural == "Rural"
-
-    # Next, compute the population around each stop, and store it in a dictionary.
-    stop_population = {}
-    for record in target_oa_to_stop:
-        if record.stop_id not in stop_population:
-            stop_population[record.stop_id] = 0
-        stop_population[record.stop_id] += record.population
-
     # From this, we can compute the demand from each stop
     stop_demand = {}
-    for record in target_stop_to_oa:
+    for record in target_oa_to_stop:
         if target_environment.stops[record.stop_id].is_depot:
             continue
 
+        stop_demand.setdefault(record.stop_id, 0.0)
+
         # Get dictionary entries
-        population = stop_population.get(record.stop_id, 0)
+        population = record.population
         proportion = oa_proportions.get(record.output_area, 0.0)
-        rurality = stop_rurality[record.stop_id]
+        rurality = record.urban_rural == "Rural"
 
         # Calculate the demand based off all multipliers obtained above.
-        if rurality:
-            stop_demand[record.stop_id] = population * proportion * (yearly_rural_rides / 365.0)
-        else:
-            stop_demand[record.stop_id] = population * proportion * (yearly_urban_rides / 365.0)
+        stop_demand[record.stop_id] += (population
+            * proportion
+            * ((yearly_rural_rides if rurality else yearly_urban_rides) / 365.0)
+            / 2)  # Divide by 2 to account for return trips
 
     return [(stop_id, demand) for stop_id, demand in stop_demand.items()]
 
-def adbas_to_stop_demand(adbas_contents: bytes, oa_adbas_contents: str, adbas_oa_contents: str,
-                         others_contents: List[Tuple[bytes, str]], output_directory: str, env_config: dict,
+def adbas_to_stop_demand(adbas_contents: bytes, oa_adbas_contents: str, others_contents: List[Tuple[bytes, str]], output_directory: str, env_config: dict,
                          demand_config: dict) -> None:
     """
     Create a .adbas-stop-demand.csv file in output_directory for a target environment, from the contents of its .adbas
-    cache, .oa-adbas.csv file and .adbas-oa.csv file. others_contents holds the contents of a .adbas cache and its
+    cache and .oa-adbas.csv file. others_contents holds the contents of a .adbas cache and its
     .oa-adbas.csv file for each other environment.
     env_config is the "environment" section of config.yaml, and must match the operator and date of the target cache.
     The operator and date of each other cache are read from the cache itself.
@@ -132,7 +118,7 @@ def adbas_to_stop_demand(adbas_contents: bytes, oa_adbas_contents: str, adbas_oa
               for other_adbas, other_oa_adbas in others_contents]
 
     stop_demand = compute_stop_demand(_load_environment(adbas_contents, env_config), _parse_links(oa_adbas_contents),
-                                      _parse_links(adbas_oa_contents), others,
+                                      others,
                                       demand_config["yearly_urban_rides"], demand_config["yearly_rural_rides"])
 
     name = env_config["national_operator_code"] + "_" + datetime.date(**env_config["date"]).strftime("%Y%m%d")
