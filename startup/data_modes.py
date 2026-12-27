@@ -95,7 +95,7 @@ def create_adbas2(args: argparse.Namespace):
     if output_directory is None:
         output_directory = prompt_for_directory("the .adbas2 file")
 
-    name = os.path.splitext(os.path.basename(adbas_path))[0]
+    name = os.path.basename(simulation_path).removesuffix(".adbas-simulation.json")
     output_file_path = os.path.join(output_directory, f"{name}.adbas2")
     with zipfile.ZipFile(output_file_path, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in (adbas_path, simulation_path):

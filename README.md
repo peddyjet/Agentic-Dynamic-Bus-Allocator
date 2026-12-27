@@ -47,7 +47,7 @@ The `stop-demand` option creates a `.adbas-stop-demand.csv` file for a target en
 
 The `simulation` option creates a `.adbas-simulation.json` file from the target's `.adbas` cache, `.adbas-stop-demand.csv` file and `.adbas-oa.csv` file (not inverted). The operator and date in `config.yaml` must match the cache. Boarding follows the stop demand, the day of the week and, for services with more or fewer than two trips a day, the time of day; how far those passengers ride follows `trip_distance`. A stop's demand for an hour is shared between those trips leaving it in that hour. A service with exactly two trips a day is treated as a school, contract or other special service: on the earlier trip pick ups are even and about 80% ride to the last stop, and the later trip is the reverse. The same seed gives the same file.
 
-The `adbas2` option zips a `.adbas` cache and a `.adbas-simulation.json` file into a `.adbas2` file, named after the cache.
+The `adbas2` option zips a `.adbas` cache and a `.adbas-simulation.json` file into a `.adbas2` file, named after the simulation file.
 
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
