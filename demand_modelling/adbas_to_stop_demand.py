@@ -2,8 +2,6 @@ import csv
 import datetime
 import io
 import os
-import re
-from tracemalloc import stop
 from typing import List, NamedTuple, Tuple
 from urllib.parse import parse_qs, urlsplit
 
@@ -94,19 +92,20 @@ def compute_stop_demand(target_environment: Environment, target_oa_to_stop: List
 
     # Next, compute the population around each stop, and store it in a dictionary.
     stop_population = {}
-    for record in target_stop_to_oa:
-        for record2 in target_oa_to_stop:
-            if record2.stop_id == record.stop_id:
-                if record.stop_id not in stop_population:
-                    stop_population[record.stop_id] = 0
-                stop_population[record.stop_id] += record2.population
+    for record in target_oa_to_stop:
+        if record.stop_id not in stop_population:
+            stop_population[record.stop_id] = 0
+        stop_population[record.stop_id] += record.population
 
     # From this, we can compute the demand from each stop
     stop_demand = {}
     for record in target_stop_to_oa:
+        if target_environment.stops[record.stop_id].is_depot:
+            continue
+
         # Get dictionary entries
         population = stop_population.get(record.stop_id, 0)
-        proportion = oa_proportions[record.output_area]
+        proportion = oa_proportions.get(record.output_area, 0.0)
         rurality = stop_rurality[record.stop_id]
 
         # Calculate the demand based off all multipliers obtained above.
