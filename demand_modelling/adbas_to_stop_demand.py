@@ -5,6 +5,9 @@ import os
 from typing import List, NamedTuple, Tuple
 from urllib.parse import parse_qs, urlsplit
 
+from pyproj import Transformer
+from scipy.spatial import KDTree
+
 from bustimes_importer.environment.BusTimesBytesClient import BusTimesBytesClient
 from bustimes_importer.environment.BusTimesCachingClient import read_cache
 from bustimes_importer.environment.EnvironmentFactory import EnvironmentFactory
@@ -101,7 +104,42 @@ def compute_stop_demand(target_environment: Environment, target_oa_to_stop: List
             * ((yearly_rural_rides if rurality else yearly_urban_rides) / 365.0)
             / 2)  # Divide by 2 to account for return trips
 
+    stop_demand = share_between_close_stops(target_environment, stop_demand)
+
     return [(stop_id, demand) for stop_id, demand in stop_demand.items()]
+
+def share_between_close_stops(env: Environment, stop_demand: dict, radius_metres: float = 50.0) -> dict:
+    """Share each stop's demand between the stops within radius_metres of it, by number of timed trips."""
+    stops = [stop for stop in env.stops.values() if not stop.is_depot]
+
+    # Stop positions in metres
+    to_national_grid = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
+    positions = [to_national_grid.transform(stop.longitude, stop.latitude) for stop in stops]
+    tree = KDTree(positions)
+
+    # Number of timed trips calling at each stop (a loop trip counts once)
+    trip_counts = {stop.id: 0 for stop in stops}
+    for trip in env.trips.values():
+        for stop_id in {cp.stop.id for cp in trip.calling_points}:
+            if stop_id in trip_counts:
+                trip_counts[stop_id] += 1
+
+    shared = {stop.id: 0.0 for stop in stops}  # A new dictionary, so nothing is shared twice
+    for stop, position in zip(stops, positions):
+        demand = stop_demand.get(stop.id, 0.0)
+        if demand == 0:
+            continue
+
+        group = [stops[i].id for i in tree.query_ball_point(position, radius_metres)]  # Includes the stop itself
+        total_trips = sum(trip_counts[stop_id] for stop_id in group)
+        if total_trips == 0:
+            shared[stop.id] += demand  # Nothing to share by, so leave it where it is
+            continue
+
+        for stop_id in group:
+            shared[stop_id] += demand * trip_counts[stop_id] / total_trips
+
+    return shared
 
 def adbas_to_stop_demand(adbas_contents: bytes, oa_adbas_contents: str, others_contents: List[Tuple[bytes, str]], output_directory: str, env_config: dict,
                          demand_config: dict) -> None:
