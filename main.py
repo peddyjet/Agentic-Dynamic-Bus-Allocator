@@ -17,6 +17,7 @@ from camel.types import ModelPlatformType, ModelType
 from camel.configs import ChatGPTConfig
 from demand_modelling.adbas_to_stop_demand import adbas_to_stop_demand
 from demand_modelling.oacsv_to_adbasoacsv import oacsv_to_adbasoacsv
+from demand_modelling.stop_demand_to_simulation import stop_demand_to_simulation
 from bustimes_importer.environment.EnvironmentFactory import EnvironmentFactory
 from profiling.DeterministicBusAllocator import DeterministicBusAllocator
 from reasoning.environment.IncidentStore import IncidentStore
@@ -44,6 +45,13 @@ CONFIG_OVERRIDES = {
     "default_seed": ("simulation", "default_seed"),
     "yearly_urban_rides": ("demand", "yearly_urban_rides"),
     "yearly_rural_rides": ("demand", "yearly_rural_rides"),
+    "monday_multiplier": ("demand", "monday_multiplier"),
+    "tuesday_multiplier": ("demand", "tuesday_multiplier"),
+    "wednesday_multiplier": ("demand", "wednesday_multiplier"),
+    "thursday_multiplier": ("demand", "thursday_multiplier"),
+    "friday_multiplier": ("demand", "friday_multiplier"),
+    "saturday_multiplier": ("demand", "saturday_multiplier"),
+    "sunday_multiplier": ("demand", "sunday_multiplier"),
 }
 
 
@@ -56,6 +64,10 @@ def load_config(args: argparse.Namespace, path: str = CONFIG_PATH) -> dict:
         value = getattr(args, argument)
         if value is not None:
             config[section] = {**(config.get(section) or {}), key: value}
+    if args.passenger_flow is not None:  # A list rather than a section, so it is replaced as a whole
+        config["passenger_flow"] = args.passenger_flow
+    if args.trip_distance is not None:  # Nested by urban and rural, so it is also replaced as a whole
+        config["trip_distance"] = args.trip_distance
     return config
 
 
@@ -116,6 +128,16 @@ def yaml_mapping(text: str) -> dict:
     return value
 
 
+def yaml_passenger_flow(text: str) -> list:
+    try:
+        value = yaml.safe_load(text)
+    except yaml.YAMLError:
+        value = None
+    if not (isinstance(value, list) and all(isinstance(e, dict) and {"hour", "average"} <= e.keys() for e in value)):
+        raise argparse.ArgumentTypeError(f"not a YAML list of hour and average: {text!r}")
+    return value
+
+
 class DepotAction(argparse.Action):
     """Store `--depot LAT LON` in the same shape as the depot in config.yaml."""
     def __call__(self, parser, namespace, values, option_string=None):
@@ -126,9 +148,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Agentic Dynamic Bus Allocator. Each argument answers one of the program's questions; "
                     "any question left unanswered is asked interactively.")
-    parser.add_argument("mode", nargs="?", choices=("run", "cache", "map-oa", "stop-demand"),
+    parser.add_argument("mode", nargs="?", choices=("run", "cache", "map-oa", "stop-demand", "simulation"),
                         help="run the system, only create a .adbas cache, map stops and Output Areas, "
-                             "or compute the demand at each stop")
+                             "compute the demand at each stop, or create the passenger simulation data")
 
     run = parser.add_argument_group("run mode")
     cache = run.add_mutually_exclusive_group()
@@ -137,7 +159,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                        help="fetch from the BusTimes API")
     run.add_argument("--allocator", choices=("agentic", "determ"), help="allocator to use")
     run.add_argument("--interface", choices=("cli", "simulator"), help="interface to use")
-    run.add_argument("--seed", type=int, help="passenger generation seed")
+    run.add_argument("--seed", type=int, help="passenger generation seed (also used by simulation mode)")
 
     saving = parser.add_argument_group("saving a cache (run and cache modes)")
     save = saving.add_mutually_exclusive_group()
@@ -146,7 +168,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     save.add_argument("--no-save-cache", action="store_true",
                       help="do not save a cache (run mode only)")
 
-    mapping = parser.add_argument_group("map-oa and stop-demand modes")
+    mapping = parser.add_argument_group("map-oa, stop-demand and simulation modes")
     mapping.add_argument("--adbas", type=existing_file(".adbas"), metavar="FILE", help=".adbas cache to read")
     mapping.add_argument("--oa-csv", type=existing_file(".oa.csv"), metavar="FILE", help=".oa.csv file to map")
     mapping.add_argument("--invert-polarity", action=argparse.BooleanOptionalAction,
@@ -159,6 +181,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help=".oa-adbas.csv file of each Output Area's nearest stop")
     demand.add_argument("--other", nargs=2, action="append", metavar=("ADBAS", "OA_ADBAS"),
                         help="another environment's .adbas cache and .oa-adbas.csv file (repeat for each one)")
+
+    simulation = parser.add_argument_group("simulation mode (also takes --adbas, --output-dir and --seed)")
+    simulation.add_argument("--stop-demand", type=existing_file(".adbas-stop-demand.csv"), metavar="FILE",
+                            help=".adbas-stop-demand.csv file of the demand at each stop")
+    simulation.add_argument("--adbas-oa", type=existing_file(".adbas-oa.csv"), metavar="FILE",
+                            help=".adbas-oa.csv file of each stop's nearest Output Area")
 
     overrides = parser.add_argument_group("config.yaml overrides",
                                           "Each replaces a value from config.yaml for this run only.")
@@ -175,6 +203,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     overrides.add_argument("--default-seed", type=int, metavar="N", help="simulation.default_seed")
     overrides.add_argument("--yearly-urban-rides", type=float, metavar="RIDES", help="demand.yearly_urban_rides")
     overrides.add_argument("--yearly-rural-rides", type=float, metavar="RIDES", help="demand.yearly_rural_rides")
+    overrides.add_argument("--monday-multiplier", type=float, metavar="X", help="demand.monday_multiplier")
+    overrides.add_argument("--tuesday-multiplier", type=float, metavar="X", help="demand.tuesday_multiplier")
+    overrides.add_argument("--wednesday-multiplier", type=float, metavar="X", help="demand.wednesday_multiplier")
+    overrides.add_argument("--thursday-multiplier", type=float, metavar="X", help="demand.thursday_multiplier")
+    overrides.add_argument("--friday-multiplier", type=float, metavar="X", help="demand.friday_multiplier")
+    overrides.add_argument("--saturday-multiplier", type=float, metavar="X", help="demand.saturday_multiplier")
+    overrides.add_argument("--sunday-multiplier", type=float, metavar="X", help="demand.sunday_multiplier")
+    overrides.add_argument("--passenger-flow", type=yaml_passenger_flow, metavar="YAML",
+                           help="passenger_flow, replaced as a whole")
+    overrides.add_argument("--trip-distance", type=yaml_mapping, metavar="YAML",
+                           help="trip_distance, replaced as a whole")
 
     args = parser.parse_args(argv)
     for adbas, oa_adbas in args.other or []:
@@ -214,6 +253,13 @@ def prompt_for_file(description: str, extension: str) -> str:
     while not (path.endswith(extension) and os.path.isfile(path)):
         path = input(f"Error: enter path to an existing {extension} file: ")
     return path
+
+
+def prompt_for_seed(default_seed: int) -> int:
+    try:
+        return int(input(f"Enter passenger generation seed (default {default_seed}): ") or default_seed)
+    except ValueError:
+        return default_seed
 
 
 def map_output_areas(args: argparse.Namespace):
@@ -276,11 +322,36 @@ def create_stop_demand(args: argparse.Namespace):
                          config["environment"], config["demand"])
 
 
+def create_simulation(args: argparse.Namespace):
+    adbas_path = args.adbas or prompt_for_file(".adbas cache", ".adbas")
+    stop_demand_path = args.stop_demand or prompt_for_file(".adbas-stop-demand.csv", ".adbas-stop-demand.csv")
+    adbas_oa_path = args.adbas_oa or prompt_for_file(".adbas-oa.csv", ".adbas-oa.csv")
+    output_directory = args.output_dir
+    if output_directory is None:
+        output_directory = input("Enter directory to save the .adbas-simulation.json file to: ")
+        while not os.path.isdir(output_directory):
+            output_directory = input("Error: enter directory to save the .adbas-simulation.json file to: ")
+
+    with open(adbas_path, "rb") as f:
+        adbas_contents = f.read()
+    with open(stop_demand_path, "r", encoding="utf-8-sig") as f:
+        stop_demand_contents = f.read()
+    with open(adbas_oa_path, "r", encoding="utf-8-sig") as f:
+        adbas_oa_contents = f.read()
+
+    config = load_config(args)
+    seed = args.seed if args.seed is not None else prompt_for_seed(int(config["simulation"]["default_seed"]))
+    stop_demand_to_simulation(adbas_contents, stop_demand_contents, adbas_oa_contents, output_directory,
+                              config["environment"], config["demand"], config["passenger_flow"],
+                              config["trip_distance"], seed)
+
+
 def choose_mode() -> str:
     while True:
         choice = input("Please type 'run' to start the system, 'cache' to only create a .adbas cache, "
-                       "'map-oa' to map stops and Output Areas, or 'stop-demand' to compute the demand at each stop: ")
-        if choice in ("run", "cache", "map-oa", "stop-demand"):
+                       "'map-oa' to map stops and Output Areas, 'stop-demand' to compute the demand at each stop, "
+                       "or 'simulation' to create the passenger simulation data: ")
+        if choice in ("run", "cache", "map-oa", "stop-demand", "simulation"):
             return choice
         print("Invalid option. Please try again.")
         print()
@@ -297,6 +368,9 @@ async def main():
         return
     if mode == "stop-demand":
         create_stop_demand(args)
+        return
+    if mode == "simulation":
+        create_simulation(args)
         return
 
     print("Loading Dotenv... (1/4)")
@@ -380,10 +454,7 @@ async def main():
             default_seed = int(config["simulation"]["default_seed"])
             seed = args.seed
             if seed is None:
-                try:
-                    seed = int(input(f"Enter passenger generation seed (default {default_seed}): ") or default_seed)
-                except ValueError:
-                    seed = default_seed
+                seed = prompt_for_seed(default_seed)
             MainWindow.start(cai, environment, profiler, seed=seed)
             break
         print("Invalid option. Please try again.")
