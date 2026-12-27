@@ -45,28 +45,37 @@ When the program starts, type `run` to use the system, or `cache` to only create
 
 The `stop-demand` option creates a `.adbas-stop-demand.csv` file for a target environment, using other environments alongside it. It takes the target's `.adbas` cache and `.oa-adbas.csv` file, then a `.adbas` cache and `.oa-adbas.csv` file for each other environment, and an output directory. The operator and date in `config.yaml` must match the target cache; those of the other caches are read from the caches themselves.
 
+The `simulation` option creates a `.adbas-simulation.json` file from the target's `.adbas` cache, `.adbas-stop-demand.csv` file and `.adbas-oa.csv` file (not inverted). The operator and date in `config.yaml` must match the cache. Boarding follows the stop demand, the day of the week and, for services with more or fewer than two trips a day, the time of day; how far those passengers ride follows `trip_distance`. A stop's demand for an hour is shared between those trips leaving it in that hour. A service with exactly two trips a day is treated as a school, contract or other special service: on the earlier trip pick ups are even and about 80% ride to the last stop, and the later trip is the reverse. The same seed gives the same file.
+
+The `adbas2` option zips a `.adbas` cache and a `.adbas-simulation.json` file into a `.adbas2` file, named after the simulation file.
+
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
 
 | Argument | Answers |
 | --- | --- |
-| `run`, `cache`, `map-oa` or `stop-demand` | The mode (given first, without `--`). |
+| `run`, `cache`, `map-oa`, `stop-demand`, `simulation` or `adbas2` | The mode (given first, without `--`). |
 | `--cache FILE` / `--no-cache` | Which `.adbas` cache to load, if any (`run`). |
 | `--save-cache DIR` / `--no-save-cache` | Whether and where to save fetched data as a cache (`run`; `cache` takes `--save-cache` only). |
 | `--allocator agentic\|determ` | Which allocator to use (`run`). |
 | `--interface cli\|simulator` | Which interface to use (`run`). |
-| `--seed N` | The passenger generation seed, for either interface. |
-| `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`). |
+| `--seed N` | The passenger generation seed, for either interface or `simulation`. |
+| `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`, `simulation`, `adbas2`). |
 | `--oa-csv FILE` | The Output Area file (`map-oa`). |
 | `--invert-polarity` / `--no-invert-polarity` | Whether to write one row per Output Area (`map-oa`). |
 | `--oa-adbas FILE` | The target's mapping file (`stop-demand`). |
 | `--other ADBAS OA_ADBAS` | Another environment's cache and mapping, repeated for each one (`stop-demand`). |
+| `--stop-demand FILE` | The target's stop demand file (`simulation`). |
+| `--adbas-oa FILE` | The target's stop mapping file, for urban or rural status (`simulation`). |
+| `--simulation FILE` | The simulation file to bundle (`adbas2`). |
 
 For example:
 ```bash
 python main.py run --cache example_data/BRYL_20261209.adbas --allocator determ --interface simulator --seed 42
 python main.py map-oa --adbas example_data/BRYL_20261209.adbas --oa-csv example_data/Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv --no-invert-polarity --output-dir .
 python main.py stop-demand --adbas target.adbas --oa-adbas target.oa-adbas.csv --other other1.adbas other1.oa-adbas.csv --other other2.adbas other2.oa-adbas.csv --output-dir .
+python main.py simulation --adbas target.adbas --stop-demand target.adbas-stop-demand.csv --adbas-oa target.adbas-oa.csv --output-dir .
+python main.py adbas2 --adbas target.adbas --simulation target.adbas-simulation.json --output-dir .
 ```
 
 ## Configuration (`config.yaml`)
@@ -87,6 +96,9 @@ Any of its values can also be overridden from the command line. An override appl
 | `--default-seed N` | `simulation.default_seed` |
 | `--yearly-urban-rides RIDES` | `demand.yearly_urban_rides` |
 | `--yearly-rural-rides RIDES` | `demand.yearly_rural_rides` |
+| `--monday-multiplier X` to `--sunday-multiplier X` | `demand.monday_multiplier` to `demand.sunday_multiplier` |
+| `--passenger-flow YAML` | `passenger_flow`, replaced as a whole |
+| `--trip-distance YAML` | `trip_distance`, replaced as a whole |
 
 For example, to create a cache for a different day:
 ```bash
@@ -103,6 +115,9 @@ python main.py cache --date 2026-12-10 --save-cache example_data
 | `environment` | `depot` (`latitude`, `longitude`) | The depot location buses start from and return to. |
 | `mapping` | `max_distance_miles` | The furthest a stop and Output Area can be apart and still be linked by `map-oa` (default `1.0`). |
 | `demand` | `yearly_urban_rides`, `yearly_rural_rides` | Bus rides per person per year in urban and rural areas, for computing demand (default `19.6` and `12.2`). |
+| `demand` | `monday_multiplier` to `sunday_multiplier` | Demand multiplier for each day of the week, for `simulation`. |
+| `passenger_flow` | list of `hour`, `average` | Percentage of weekday trips starting in each hour (DfT National Travel Survey, table NTS0502b), for `simulation`. |
+| `trip_distance` | `urban`, `rural` (`average_miles`, `bands`) | Share of local bus trips in each distance band, and the average distance (DfT National Travel Survey, tables NTS9916b and NTS0319d), for `simulation`. |
 | `simulation` | `default_seed` | Default passenger generation seed, used when none is entered in the simulator. |
 
 For example, to simulate a different operator on a different day, change `national_operator_code` and `date`, and set the `depot` coordinates to that operator's depot. Cache files (`.adbas`) are specific to an operator and date, so use a matching cache or leave the cache prompt blank to fetch fresh data.
@@ -131,5 +146,5 @@ A number of file formats are used in the project. One of each can be found in `e
 * `.adbas-oa.csv` - A CSV file containing a mapping of Stops to ONS Output Areas. This is used to determine the urban density at each Stop, and is only required when manually generating passenger demand files.
 * `.oa-adbas.csv` - A `.adbas-oa.csv` file, which is grouped by the `OA` column and not the Stop's column. This is used to determine the nearest Stop to each Output Area, and is only required when manually generating passenger demand files.
 * `.adbas-stop-demand.csv` - A CSV file containing the passenger demand value for each Stop across the day. This is used to generate the `.adbas-simulation.json` file, and is only required when manually generating passenger demand files. Computing it requires a `.adbas` and `.oa-adbas.csv` for the target and for each other environment.
-* `.adbas-simulation.json` - A JSON file containing the passenger demand for each Calling Point at each minute of the day.
+* `.adbas-simulation.json` - A JSON file containing, for each Calling Point of each trip, the passengers getting on in each minute of the 20 minutes leading up to departure (`passenger_flow`) and the number getting off (`outtake`).
 * `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run without a second prompt for the passenger demand file.

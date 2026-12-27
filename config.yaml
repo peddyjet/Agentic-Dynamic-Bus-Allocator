@@ -29,7 +29,150 @@ mapping:
 demand:
   yearly_urban_rides: 19.6       # bus rides per person per year, urban areas
   yearly_rural_rides: 12.2       # bus rides per person per year, rural areas
+  monday_multiplier: 1.1
+  tuesday_multiplier: 1.2
+  wednesday_multiplier: 1.15
+  thursday_multiplier: 1.13
+  friday_multiplier: 1.12
+  saturday_multiplier: 0.85
+  sunday_multiplier: 0.45
 
 # Passenger simulation.
 simulation:
   default_seed: 36               # default passenger generation seed
+
+# Weekday (Monday to Friday) trips by start hour, England 2025, all purposes.
+# Covers all transport, not only buses.
+# Source: DfT National Travel Survey, table NTS0502b, under the Open Government Licence (OGL).
+passenger_flow:
+     -
+         hour: 0 # 0-23
+         average: 0.08 # %
+     -
+         hour: 1
+         average: 0.05
+     -
+         hour: 2
+         average: 0.04
+     -
+         hour: 3
+         average: 0.09
+     -
+         hour: 4
+         average: 0.20
+     -
+         hour: 5
+         average: 0.79
+     -
+         hour: 6
+         average: 2.05
+     -
+         hour: 7
+         average: 6.06
+     -
+         hour: 8
+         average: 12.94
+     -
+         hour: 9
+         average: 5.58
+     -
+         hour: 10
+         average: 5.96
+     -
+         hour: 11
+         average: 5.97
+     -
+         hour: 12
+         average: 5.89
+     -
+         hour: 13
+         average: 5.43
+     -
+         hour: 14
+         average: 6.33
+     -
+         hour: 15
+         average: 12.03
+     -
+         hour: 16
+         average: 7.97
+     -
+         hour: 17
+         average: 7.84
+     -
+         hour: 18
+         average: 5.53
+     -
+         hour: 19
+         average: 3.88
+     -
+         hour: 20
+         average: 2.36
+     -
+         hour: 21
+         average: 1.55
+     -
+         hour: 22
+         average: 0.98
+     -
+         hour: 23
+         average: 0.42
+
+# Share of local bus trips by distance, by where the traveller lives. England 2025, outside London.
+# Source: DfT National Travel Survey, tables NTS9916b (shares) and NTS0319d (averages),
+# under the Open Government Licence (OGL).
+trip_distance:
+     urban:
+         average_miles: 5.0
+         bands:
+             -
+                 min_miles: 0 # inclusive
+                 max_miles: 1 # exclusive
+                 share: 1.7 # %
+             -
+                 min_miles: 1
+                 max_miles: 2
+                 share: 16.8
+             -
+                 min_miles: 2
+                 max_miles: 5
+                 share: 45.6
+             -
+                 min_miles: 5
+                 max_miles: 10
+                 share: 24.3
+             -
+                 min_miles: 10
+                 max_miles: 25
+                 share: 10.9
+             -
+                 min_miles: 25
+                 max_miles: 50
+                 share: 0.7
+     rural:
+         average_miles: 7.4
+         bands:
+             -
+                 min_miles: 0
+                 max_miles: 1
+                 share: 1.5
+             -
+                 min_miles: 1
+                 max_miles: 2
+                 share: 3.7
+             -
+                 min_miles: 2
+                 max_miles: 5
+                 share: 27.6
+             -
+                 min_miles: 5
+                 max_miles: 10
+                 share: 44.0
+             -
+                 min_miles: 10
+                 max_miles: 25
+                 share: 22.3
+             -
+                 min_miles: 25
+                 max_miles: 50
+                 share: 0.9
