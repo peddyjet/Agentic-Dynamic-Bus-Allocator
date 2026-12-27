@@ -317,5 +317,5 @@ def stop_demand_to_simulation(adbas_contents: bytes, stop_demand_contents: str, 
     name = env_config["national_operator_code"] + "_" + date.strftime("%Y%m%d")
     output_file_path = os.path.join(output_directory, f"{name}.adbas-simulation.json")
     with open(output_file_path, "w", encoding="utf-8") as f:
-        f.write(simulation.model_dump_json(indent=2))
+        f.write(simulation.model_dump_json())
     print(f"Saved {output_file_path}")
