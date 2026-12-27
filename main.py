@@ -30,9 +30,30 @@ from profiling.PerformanceProfiler import PerformanceProfiler
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.yaml")
 
 
-def load_config(path: str = CONFIG_PATH) -> dict:
+# argument name -> the (section, key) of config.yaml it overrides
+CONFIG_OVERRIDES = {
+    "model_platform": ("model", "platform"),
+    "model_type": ("model", "type"),
+    "context_window": ("model", "context_window"),
+    "request_options": ("model", "request_options"),
+    "operator": ("environment", "national_operator_code"),
+    "date": ("environment", "date"),
+    "depot": ("environment", "depot"),
+    "max_distance": ("mapping", "max_distance_miles"),
+    "default_seed": ("simulation", "default_seed"),
+}
+
+
+def load_config(args: argparse.Namespace, path: str = CONFIG_PATH) -> dict:
+    """Load config.yaml, replacing any value which was also given as a command-line argument."""
     with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        config = yaml.safe_load(f)
+
+    for argument, (section, key) in CONFIG_OVERRIDES.items():
+        value = getattr(args, argument)
+        if value is not None:
+            config[section] = {**(config.get(section) or {}), key: value}
+    return config
 
 
 def resolve_model_type(name: str):
@@ -73,6 +94,31 @@ def cache_file(path: str) -> str:
     return existing_file(".adbas")(path)
 
 
+def iso_date(text: str) -> dict:
+    """Parse YYYY-MM-DD into the same shape as the date in config.yaml."""
+    try:
+        date = datetime.date.fromisoformat(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {text!r}")
+    return {"year": date.year, "month": date.month, "day": date.day}
+
+
+def yaml_mapping(text: str) -> dict:
+    try:
+        value = yaml.safe_load(text)
+    except yaml.YAMLError:
+        value = None
+    if not isinstance(value, dict):
+        raise argparse.ArgumentTypeError(f"not a YAML mapping: {text!r}")
+    return value
+
+
+class DepotAction(argparse.Action):
+    """Store `--depot LAT LON` in the same shape as the depot in config.yaml."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, {"latitude": values[0], "longitude": values[1]})
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Agentic Dynamic Bus Allocator. Each argument answers one of the program's questions; "
@@ -103,6 +149,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                          help="write one row per Output Area instead of per stop")
     mapping.add_argument("--output-dir", type=existing_directory, metavar="DIR",
                          help="directory to save the mapping to")
+
+    overrides = parser.add_argument_group("config.yaml overrides",
+                                          "Each replaces a value from config.yaml for this run only.")
+    overrides.add_argument("--model-platform", metavar="NAME", help="model.platform")
+    overrides.add_argument("--model-type", metavar="NAME", help="model.type")
+    overrides.add_argument("--context-window", type=int, metavar="TOKENS", help="model.context_window")
+    overrides.add_argument("--request-options", type=yaml_mapping, metavar="YAML",
+                           help="model.request_options, replaced as a whole ('{}' for none)")
+    overrides.add_argument("--operator", metavar="CODE", help="environment.national_operator_code")
+    overrides.add_argument("--date", type=iso_date, metavar="YYYY-MM-DD", help="environment.date")
+    overrides.add_argument("--depot", type=float, nargs=2, action=DepotAction, metavar=("LAT", "LON"),
+                           help="environment.depot")
+    overrides.add_argument("--max-distance", type=float, metavar="MILES", help="mapping.max_distance_miles")
+    overrides.add_argument("--default-seed", type=int, metavar="N", help="simulation.default_seed")
 
     return parser.parse_args(argv)
 
@@ -155,7 +215,7 @@ def map_output_areas(args: argparse.Namespace):
     with open(oacsv_path, "r", encoding="utf-8-sig") as f:
         oacsv_contents = f.read()
 
-    config = load_config()
+    config = load_config(args)
     oacsv_to_adbasoacsv(adbas_contents, oacsv_contents, output_directory, config["environment"],
                         invert_polarity, config.get("mapping", {}).get("max_distance_miles", 1.0))
 
@@ -174,7 +234,7 @@ async def main():
     args = parse_args()
     mode = args.mode or choose_mode()
     if mode == "cache":
-        create_cache(load_config()["environment"], args.save_cache)
+        create_cache(load_config(args)["environment"], args.save_cache)
         return
     if mode == "map-oa":
         map_output_areas(args)
@@ -182,7 +242,7 @@ async def main():
 
     print("Loading Dotenv... (1/4)")
     load_dotenv()
-    config = load_config()
+    config = load_config(args)
 
     # Select what LLM you want to use as the central reasoning agent
 

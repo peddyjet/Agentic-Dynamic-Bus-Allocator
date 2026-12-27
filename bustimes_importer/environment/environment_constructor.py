@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime
 from typing import Dict, List, Tuple
 import numpy as np
@@ -12,8 +13,16 @@ DENSITY_RADIUS_KM = 1.0
 DENSITY_MIN = 0.5
 DENSITY_MAX = 1.5
 
+UNKNOWN_BUS_MODEL = "Unknown Bus"
+# Dummy specifications for vehicle types missing from additional_bus_specs.json, typical of UK buses
+UNKNOWN_DOUBLE_DECK_SPECS = {"capacity": 80, "length": 10.5, "height": 4.3}
+UNKNOWN_COACH_SPECS = {"capacity": 53, "length": 12.0, "height": 3.6}
+UNKNOWN_SINGLE_DECK_SPECS = {"capacity": 50, "length": 10.0, "height": 2.9}
+
+# Relative to this file, so the program can be started from any folder
 with open(
-    "bustimes_importer/data/additional_bus_specs.json", "r", encoding="utf-8"
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "additional_bus_specs.json"),
+    "r", encoding="utf-8"
 ) as f:
     bus_specs = json.loads(f.read())["buses"]
     ADDITIONAL_BUS_SPECS = {}
@@ -111,18 +120,30 @@ def __compute_stop_densities(stops: Dict[int, m.network_graph.StopNode]):
 
 
 def __vehicle_to_bus(vehicle: Vehicle) -> m.bus.Bus:
+    model = vehicle.vehicle_type.name
+    specs = ADDITIONAL_BUS_SPECS.get(model)
+    if specs is None:
+        print(f"Warning: no specifications for '{model}' (vehicle {vehicle.reg}), using an {UNKNOWN_BUS_MODEL}")
+        model = UNKNOWN_BUS_MODEL
+        if vehicle.vehicle_type.coach:
+            specs = UNKNOWN_COACH_SPECS
+        elif vehicle.vehicle_type.double_decker:
+            specs = UNKNOWN_DOUBLE_DECK_SPECS
+        else:
+            specs = UNKNOWN_SINGLE_DECK_SPECS
+
     return m.bus.Bus(
-        model=vehicle.vehicle_type.name,
+        model=model,
         reg_plate=vehicle.reg,
-        capacity=ADDITIONAL_BUS_SPECS[vehicle.vehicle_type.name]["capacity"],
-        power_mode=vehicle.vehicle_type.fuel,
-        length=ADDITIONAL_BUS_SPECS[vehicle.vehicle_type.name]["length"],
+        capacity=specs["capacity"],
+        power_mode=vehicle.vehicle_type.fuel or "diesel",
+        length=specs["length"],
         double_deck=vehicle.vehicle_type.double_decker,
         coach=vehicle.vehicle_type.coach,
         faults=[],
         current_trip_id_queue=[],
         current_stop_id=0,
-        height=ADDITIONAL_BUS_SPECS[vehicle.vehicle_type.name]["height"],
+        height=specs["height"],
         id=vehicle.id,
     )
 
