@@ -117,3 +117,62 @@ passenger_flow:
      -
          hour: 23
          average: 0.42
+
+# Share of local bus trips by distance, by where the traveller lives. England 2025, outside London.
+# Source: DfT National Travel Survey, tables NTS9916b (shares) and NTS0319d (averages),
+# under the Open Government Licence (OGL).
+trip_distance:
+     urban:
+         average_miles: 5.0
+         bands:
+             -
+                 min_miles: 0 # inclusive
+                 max_miles: 1 # exclusive
+                 share: 1.7 # %
+             -
+                 min_miles: 1
+                 max_miles: 2
+                 share: 16.8
+             -
+                 min_miles: 2
+                 max_miles: 5
+                 share: 45.6
+             -
+                 min_miles: 5
+                 max_miles: 10
+                 share: 24.3
+             -
+                 min_miles: 10
+                 max_miles: 25
+                 share: 10.9
+             -
+                 min_miles: 25
+                 max_miles: 50
+                 share: 0.7
+     rural:
+         average_miles: 7.4
+         bands:
+             -
+                 min_miles: 0
+                 max_miles: 1
+                 share: 1.5
+             -
+                 min_miles: 1
+                 max_miles: 2
+                 share: 3.7
+             -
+                 min_miles: 2
+                 max_miles: 5
+                 share: 27.6
+             -
+                 min_miles: 5
+                 max_miles: 10
+                 share: 44.0
+             -
+                 min_miles: 10
+                 max_miles: 25
+                 share: 22.3
+             -
+                 min_miles: 25
+                 max_miles: 50
+                 share: 0.9
