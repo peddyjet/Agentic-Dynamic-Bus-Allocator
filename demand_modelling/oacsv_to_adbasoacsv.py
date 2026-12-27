@@ -31,6 +31,8 @@ def oacsv_to_adbasoacsv(adbas_contents: bytes, oacsv_contents: str, output_direc
 
     # Get the environment and parse the .oa.csv file
     environment = factory.get_environment()
+    if not environment.trips:
+        raise ValueError("The .adbas cache has no recorded trips, so there are no stops to map")
     parsed_oa = [row for row in csv.reader(oacsv_contents.splitlines()) if row]  # Ignore blank lines
 
     # GPS coordinates (WGS84) to British National Grid; always_xy means longitude comes first

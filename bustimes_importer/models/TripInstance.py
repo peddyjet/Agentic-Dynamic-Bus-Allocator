@@ -22,5 +22,5 @@ class TripInstance(BaseModel):
     id: int
     start: str
     end: str
-    service: TripService
+    service: Optional[TripService]
     times: List[TripTime]
