@@ -25,6 +25,11 @@ environment:
 mapping:
   max_distance_miles: 1.0        # links longer than this are left out
 
+# Ridership used to compute demand (the stop-demand mode).
+demand:
+  yearly_urban_rides: 19.6       # bus rides per person per year, urban areas
+  yearly_rural_rides: 12.2       # bus rides per person per year, rural areas
+
 # Passenger simulation.
 simulation:
   default_seed: 36               # default passenger generation seed
