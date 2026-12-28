@@ -11,6 +11,10 @@ from reasoning.models.timetabling import Trip
 from simulator.surge_generator import surge_generator
 from simulator.demand_generator import generate_demand
 
+"""
+Note: almost all of these hyperparameters are for ADBAS1 -- the original stochastic allocator.
+Only traffic is used in ADBAS2, and even then only for the purposes of generating a delay for the bus to be late to its next trip.
+"""
 MAX_LOADING_HISTORY = 20
 ALLOCATION_INTERVAL = timedelta(minutes=10)
 ALLOCATION_LOOKAHEAD = timedelta(hours=1)
@@ -43,6 +47,8 @@ class SimulationManager:
         self._stranding_notified: set = set()
         self._cancelled_trip_ids: set = set()
         self._no_show_notified: set = set()
+        self._heading_for: dict = {}  # Bus ID : Trip ID
+        self._last_seen_at: dict = {}  # Bus ID : Stop last seen at ID
 
         generate_demand(self._environment, self._seed)
 
@@ -170,16 +176,21 @@ class SimulationManager:
         original_stop = bus.current_stop_id
         original_queue_len = len(bus.current_trip_id_queue) if bus.current_trip_id_queue else 0
 
+        if bus.current_stop_id is not None:
+            self._last_seen_at[bus.id] = bus.current_stop_id
+
         if not bus.current_trip_id_queue:
+            self._heading_for.pop(bus.id, None)
             return False
 
         queue: List[int] = bus.current_trip_id_queue
-        delay = timedelta(seconds=bus.delay_seconds)
         current_trip: Optional[Trip] = None
 
         # Whilst the bus needs to do a trip
         while queue:
             trip = self._environment.trips[queue[0]]
+            self.__set_off_for(bus, trip, current_time)
+            delay = timedelta(seconds=bus.delay_seconds)
             # If the trip has (or should have) finished,
             if current_time >= trip.end_time(as_date=True) + delay:
                 self.__serve_due_calls(bus, trip)
@@ -187,17 +198,7 @@ class SimulationManager:
                 self._no_show_notified.add(trip.id)
                 self._stranding_notified.discard((bus.id, trip.id))
                 bus.current_stop_id = trip.calling_points[-1].stop.id
-                if queue:
-                    # Find how long it will take to deadrun to the start of the next trip, and from it calculate the delay
-                    # it will cause.
-                    next_trip = self._environment.trips[queue[0]]
-                    last_stop = trip.calling_points[-1].stop
-                    deadrun_secs = distance_calculator(last_stop, next_trip.calling_points[0].stop)
-                    scheduled_depart = next_trip.start_time(as_date=True) - timedelta(seconds=deadrun_secs)
-                    late_secs = max(0.0, (current_time - scheduled_depart).total_seconds())
-                    bus.delay_seconds = late_secs
-                    delay = timedelta(seconds=late_secs)
-                else:
+                if not queue:
                     delay = timedelta(0)
                     bus.delay_seconds = 0.0
             else:
@@ -219,6 +220,20 @@ class SimulationManager:
 
         return bus.current_stop_id != original_stop or len(queue) != original_queue_len
 
+    def __set_off_for(self, bus: Bus, trip: Trip, current_time: datetime):
+        """The first time a trip is at the front of a bus's queue, charge the bus for driving to its start"""
+        if self._heading_for.get(bus.id) == trip.id:
+            return
+        self._heading_for[bus.id] = trip.id
+
+        # A bus already on the road has no current stop, so measure from the last one it was at
+        stop_id = bus.current_stop_id if bus.current_stop_id is not None else self._last_seen_at.get(bus.id)
+        if stop_id is None:
+            return
+        drive_seconds = distance_calculator(self._environment.stops[stop_id], trip.calling_points[0].stop)
+        late_seconds = (current_time - trip.start_time(as_date=True)).total_seconds() + drive_seconds
+        bus.delay_seconds = max(0.0, float(late_seconds))
+    
     @staticmethod
     def __recorded_set_downs(bus: Bus, calling_point) -> int:
         """If a full bus left people behind, fewer are on board than the file planned, so set down the same share"""
