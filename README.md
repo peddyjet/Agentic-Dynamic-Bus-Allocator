@@ -148,7 +148,7 @@ All testing for ADBAS was performed using the Brylaine Travel operator, as defin
 
 ## Quickstart
 ```bash
-echo OPENAI_API_KEY=your_api_key > .env
+echo DEEPSEEK_API_KEY=your_api_key > .env
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
