@@ -79,6 +79,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                              "or bundle a cache and its simulation data into a .adbas2 file")
 
     _add_run_arguments(parser)
+    _add_headless_arguments(parser)
     _add_saving_arguments(parser)
     _add_mapping_arguments(parser)
     _add_demand_arguments(parser)
@@ -103,10 +104,34 @@ def _add_run_arguments(parser: argparse.ArgumentParser):
     cache.add_argument("--no-cache", dest="cache", action="store_const", const="",
                        help="fetch from the BusTimes API")
     run.add_argument("--allocator", choices=("agentic", "determ"), help="allocator to use")
-    run.add_argument("--interface", choices=("cli", "simulator"), help="interface to use")
+    run.add_argument("--interface", choices=("cli", "simulator", "headless"), help="interface to use")
     run.add_argument("--seed", type=int, help="passenger generation seed (also used by simulation mode)")
     run.add_argument('--typical', type=existing_directory, metavar='DIR',
                      help='folder of other .adbas2 files whose average is what agents and the baseline expect')
+
+def clock_time(text: str) -> datetime.timedelta:
+    """Parse HH:MM as the time since midnight. Hours up to 47 are allowed, so 25:00 means 1am the next day."""
+    hours, _, minutes = text.partition(":")
+    if not (hours.isdigit() and minutes.isdigit() and int(hours) < 48 and int(minutes) < 60):
+        raise argparse.ArgumentTypeError(f"not a HH:MM time: {text!r}")
+    return datetime.timedelta(hours=int(hours), minutes=int(minutes))
+
+
+def timed_message(text: str) -> tuple[datetime.timedelta, str]:
+    """Parse HH:MM=message."""
+    when, _, message = text.partition("=")
+    if not message:
+        raise argparse.ArgumentTypeError(f"not HH:MM=message: {text!r}")
+    return clock_time(when), message
+
+
+def _add_headless_arguments(parser: argparse.ArgumentParser):
+    headless = parser.add_argument_group("run mode with --interface headless")
+    headless.add_argument("--out", metavar="FILE", help=".json file to save the results to")
+    headless.add_argument("--stop-at", type=clock_time, metavar="HH:MM", help="stop early, at this time")
+    headless.add_argument("--log", type=timed_message, action="append", metavar="HH:MM=MESSAGE",
+                          help="send this message to the allocator at this time (repeat for more)")
+
 
 def _add_saving_arguments(parser: argparse.ArgumentParser):
     saving = parser.add_argument_group("saving a cache (run and cache modes)")

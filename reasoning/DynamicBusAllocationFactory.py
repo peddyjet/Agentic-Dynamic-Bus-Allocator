@@ -1,4 +1,4 @@
-from typing import Callable
+from typing import Any, Callable
 from camel.models import BaseModelBackend
 from reasoning.agent_interface.ComputationalAgentInterface import ComputationalAgentInterface
 from reasoning.agents.AgentPool import AgentPool
@@ -9,6 +9,7 @@ from reasoning.environment.Environment import Environment
 from reasoning.environment.IncidentStore import IncidentStore
 from reasoning.models.agent_exposed_data import AgentExposedData
 from reasoning.models.inputs import SimplifiedAllocationContext, IncidentHandlingReferral
+from reasoning.agents.QueueAgent import QueueAgent
 
 class DynamicBusAllocationFactory:
     def __init__(self, ai_model : BaseModelBackend, environment : Environment,
@@ -62,11 +63,11 @@ class DynamicBusAllocationFactory:
 
         ## IHSA
         for ihsa in ihsa_agents:
-            ihsa.cancel_trip = cai._cancel_trip
+            ihsa.cancel_trip = self.__log_outcome(ihsa, cai._cancel_trip)
             ihsa.cra_report = cai._cra_report
-            ihsa.remove_bus = cai._remove_bus
-            ihsa.withdraw_bus = cai._withdraw_bus
-            ihsa.refer_asa = cai._step_asa
+            ihsa.remove_bus = self.__log_outcome(ihsa, cai._remove_bus)
+            ihsa.withdraw_bus = self.__log_outcome(ihsa, cai._withdraw_bus)
+            ihsa.refer_asa = self.__log_outcome(ihsa, cai._step_asa)
             ihsa.add_log = cai._add_log
             ihsa.on_step_complete_handlers.append(self.__on_step_complete)
 
@@ -76,3 +77,13 @@ class DynamicBusAllocationFactory:
     def __on_step_complete(agent, response):
         # noinspection PyProtectedMember
         agent._log_message(str(response))
+
+    @staticmethod
+    def __log_outcome(agent: QueueAgent, action: Callable[..., Any]):
+        """Wrap an action so that the log says whether it was done or why it was rejected"""
+        def logged(*args: Any):
+            error = action(*args)
+            # noinspection PyProtectedMember
+            agent._log_message(f"{action.__name__.lstrip('_')}{args} -> {error.name if error else 'done'}")
+            return error
+        return logged

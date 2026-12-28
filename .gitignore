@@ -185,3 +185,5 @@ cython_debug/
 
 # Package markers (local only)
 __init__.py
+
+results/
