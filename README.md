@@ -1,7 +1,9 @@
 # Agentic Dynamic Bus Allocation System (ADBAS)
 
 [![DOI](https://zenodo.org/badge/1145612520.svg)](https://doi.org/10.5281/zenodo.20601140)
+![GitHub Release](https://img.shields.io/github/v/release/peddyjet/Agentic-Dynamic-Bus-Allocator)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
+[![Lua 5.1](https://img.shields.io/badge/lua-5.1-blue.svg)](https://www.lua.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub Stars](https://img.shields.io/github/stars/peddyjet/Agentic-Dynamic-Bus-Allocator?style=social)](https://github.com/peddyjet/Agentic-Dynamic-Bus-Allocator/stargazers)
 
@@ -48,6 +50,8 @@ The `stop-demand` option creates a `.adbas-stop-demand.csv` file for a target en
 The `simulation` option creates a `.adbas-simulation.json` file from the target's `.adbas` cache, `.adbas-stop-demand.csv` file and `.adbas-oa.csv` file (not inverted). The operator and date in `config.yaml` must match the cache. Boarding follows the stop demand, the day of the week and, for services with more or fewer than two trips a day, the time of day; how far those passengers ride follows `trip_distance`. A stop's demand for an hour is shared between those trips leaving it in that hour. A service with exactly two trips a day is treated as a school, contract or other special service: on the earlier trip pick ups are even and about 80% ride to the last stop, and the later trip is the reverse. The same seed gives the same file.
 
 The `adbas2` option zips a `.adbas` cache and a `.adbas-simulation.json` file into a `.adbas2` file, named after the simulation file.
+
+To create these files in bulk, and especially if you want to build your own operator's `.adbas2` file, see the [`scripts` folder](scripts/README.md).
 
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
@@ -148,3 +152,14 @@ A number of file formats are used in the project. One of each can be found in `e
 * `.adbas-stop-demand.csv` - A CSV file containing the passenger demand value for each Stop across the day. This is used to generate the `.adbas-simulation.json` file, and is only required when manually generating passenger demand files. Computing it requires a `.adbas` and `.oa-adbas.csv` for the target and for each other environment.
 * `.adbas-simulation.json` - A JSON file containing, for each Calling Point of each trip, the passengers getting on in each minute of the 20 minutes leading up to departure (`passenger_flow`) and the number getting off (`outtake`).
 * `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run without a second prompt for the passenger demand file.
+
+# AI Usage Declaration
+Generative AI was used in this project in the following ways:
+* To power all AI agents across the ADBAS system, including the CRA, IHSA and ASA.
+* To aid in the debugging of the system, by generating code snippets and explanations for the developer.
+* To maintain the README files for the project, including this one and the `scripts/README.md` file.
+* To aid in the startup system of the project, beyond what had been completed by the release of version `v1.0.0`.
+* To generate some of the Lua scripts present, which automate the creation of various ADBAS deliverables.
+* To aid in the creation and integration of the demand modelling system, which would otherwise have been a complex and time-consuming task despite not being the focus of the project. This includes the creation of subroutines and boilerplate, for which the developer then wrote the primary logic.
+* To aid in the writing of commit messages, descriptions and pull request prose.
+* To aid in the creation of the example `.oa.csv` file, sourced manually from ONS data and verified by the developer. References for this may be found in the `example_data` README file.
