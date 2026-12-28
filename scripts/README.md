@@ -107,3 +107,21 @@ Bundles each simulation file with its cache, which it finds in `--caches` by the
 ```bash
 lua scripts/manyadbas2.lua --simulations output/adbas-simulation/*.adbas-simulation.json --caches output --out output/adbas2
 ```
+
+## `manyheadless.lua` - running `.adbas2` files in bulk
+Runs `.adbas2` files you already have, one after another, in [headless mode](../README.md#headless-mode). It is not part of the pipeline above. Unlike the other scripts, it loads a model when `--allocator` is `agentic`, so that needs your API key and uses tokens for every file.
+
+```bash
+lua scripts/manyheadless.lua --files output/9-12/adbas2/*.adbas2 --typical output/9-12/adbas2 --allocator determ --out results/9-12
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `--files` | The `.adbas2` files to run. |
+| `--allocator` | `agentic` or `determ`. |
+| `--out` | The output directory. |
+| `--typical` | Optional. Passed to every run, so all the files must have the same trips and stops as those in it. Run one date at a time when using it. |
+| `--stop-at` | Optional. Passed to every run. |
+| `--log` | Optional. One or more `HH:MM=MESSAGE`, each in quotes and without double quotes inside. All are sent in every run. |
+
+Results are named after the file and the allocator, such as `BRYL_20261209_seed1_determ.json`. A run whose results are already there and usable is skipped, so the command can be repeated after a failure. Results which are not usable are never overwritten: they are listed at the end, and you can move or delete them to run that file again. The names do not include `--typical`, `--stop-at`, `--log` or the model, so use a different `--out` when you change any of those.

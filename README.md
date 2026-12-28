@@ -70,6 +70,30 @@ python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typic
 
 This example needs files for more than one seed, which the [`scripts` folder](scripts/README.md) can create.
 
+## Headless mode
+`--interface headless` runs the whole day without a window or any interaction once started, then saves the results to a file. It needs a `.adbas2` file and `--out`, the `.json` file to save to, which there is no prompt for. An existing results file is never overwritten.
+
+```bash
+python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typical output/9-12/adbas2 --allocator determ --interface headless --out results/seed1.json
+```
+
+The simulation moves in one minute steps, as in the simulator window, and waits for the allocator to finish working before each next step. It ends once the last trip is due to have ended and no bus has trips left to run, or at the time given with `--stop-at`.
+
+`--log` sends a message to the agents at a set time, for example to report an incident, and can be repeated. The deterministic allocator ignores these messages. Times are `HH:MM` on the day in the file, where hours of 24 and over fall on the next day (`25:00` is 1am), and every `--log` time must be before `--stop-at`.
+
+```bash
+python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typical output/9-12/adbas2 --allocator agentic --interface headless --out results/breakdown.json --log "08:30=A bus has broken down" --stop-at 12:00
+```
+
+Three files are written, named after `--out`:
+* The `.json` file holds the settings of the run (including the file's hash, the model, the seed and the git commit), totals such as passengers boarded and left behind, trips cancelled and delays, the incidents, the agent log, and a summary of each trip with the buses that served it.
+* The `.log` file holds the agent log, one line per message.
+* The `.calls.jsonl` file holds what was sent to the model and what it replied, one line per request.
+
+If an agent gives up on a step (usually because of the API), or buses are still running 48 hours after midnight, the program ends with a warning not to use the results.
+
+To run many `.adbas2` files at once, see [`manyheadless.lua`](scripts/README.md#manyheadlesslua---running-adbas2-files-in-bulk).
+
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
 
@@ -80,8 +104,11 @@ To help with automating parts of ADBAS, a set of CLI arguments are provided. Eve
 | `--typical DIR` | Other `.adbas2` files whose average is the expected passenger numbers (`run` with a `.adbas2` file). |
 | `--save-cache DIR` / `--no-save-cache` | Whether and where to save fetched data as a cache (`run`; `cache` takes `--save-cache` only). |
 | `--allocator agentic\|determ` | Which allocator to use (`run`). |
-| `--interface cli\|simulator` | Which interface to use (`run`). |
-| `--seed N` | The passenger generation seed, for either interface or `simulation`. It does not change the passengers of a `.adbas2` file. |
+| `--interface cli\|simulator\|headless` | Which interface to use (`run`). |
+| `--seed N` | The passenger generation seed, for any interface or `simulation`. It does not change the passengers of a `.adbas2` file. |
+| `--out FILE` | The `.json` file to save results to (`run` with `--interface headless`). |
+| `--stop-at HH:MM` | The time to stop early (headless). |
+| `--log HH:MM=MESSAGE` | A message to send to the allocator at that time, repeated for each one (headless). |
 | `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`, `simulation`, `adbas2`). |
 | `--oa-csv FILE` | The Output Area file (`map-oa`). |
 | `--invert-polarity` / `--no-invert-polarity` | Whether to write one row per Output Area (`map-oa`). |
@@ -179,5 +206,6 @@ Generative AI was used in this project in the following ways:
 * To aid in the startup system of the project, beyond what had been completed by the release of version `v1.0.0`.
 * To generate some of the Lua scripts present, which automate the creation of various ADBAS deliverables.
 * To aid in the creation and integration of the demand modelling system, which would otherwise have been a complex and time-consuming task despite not being the focus of the project. This includes the creation of subroutines and boilerplate, for which the developer then wrote the primary logic.
+* To generate the headless simulator interface, which was not part of the original project specification but was added to allow for automated testing and simulation of the system. The developer checked all parts of the code written, adding additional comments for clarity and to validate the code acts as intended.
 * To aid in the writing of commit messages, descriptions and pull request prose.
 * To aid in the creation of the example `.oa.csv` file, sourced manually from ONS data and verified by the developer. References for this may be found in the `example_data` README file.

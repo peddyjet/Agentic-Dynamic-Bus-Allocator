@@ -1,7 +1,7 @@
 """The run mode: load the model, environment and allocator, then start an interface."""
 import argparse
-import os
 import datetime
+import os
 
 from camel.configs import ChatGPTConfig
 from camel.models import ModelFactory
@@ -20,6 +20,7 @@ from reasoning.environment.IncidentStore import IncidentStore
 from reasoning.models.agent_exposed_data import AgentExposedData
 from simulator.cli import run_cli
 from simulator.gui.MainWindow import MainWindow
+from simulator.headless import run_headless
 from simulator.recorded_passengers import (
     attach_recorded_passengers,
     read_adbas2,
@@ -44,7 +45,7 @@ async def run_system(args: argparse.Namespace):
     profiler = PerformanceProfiler(environment, allocator)
 
     print("Loading finished!\n")
-    await start_interface(args, config, allocator, environment, profiler)
+    await start_interface(args, config, model, allocator, environment, profiler)
 
 
 def resolve_model_type(name: str):
@@ -134,10 +135,13 @@ def load_allocator(choice: str | None, model, environment: Environment):
         choice = None
 
 
-async def start_interface(args: argparse.Namespace, config: dict, allocator, environment: Environment,
+async def start_interface(args: argparse.Namespace, config: dict, model, allocator, environment: Environment,
                           profiler: PerformanceProfiler):
     while True:
         choice = args.interface or input("Please type 'cli' or 'simulator' to continue: ")
+        if choice == "headless":
+            await run_headless(args, config, model, allocator, environment, profiler)
+            return
         if choice == "cli":
             await run_cli(allocator, environment, seed=args.seed)
             return
