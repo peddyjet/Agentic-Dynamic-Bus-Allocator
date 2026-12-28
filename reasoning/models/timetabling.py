@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import List
 import numpy as np
 from pydantic import BaseModel
 from reasoning.models.network_graph import StopNode
+from typing import List, Tuple
 
 class Service(BaseModel):
     id: int
@@ -30,6 +30,10 @@ class Trip(BaseModel):
         released: bool = False # If the bus should have already left this stop
         served: bool = False # If the bus has served this stop
         waiting_passengers: float = 0.0
+        arrivals: List[Tuple[datetime, int]] = [] # From a .adbas2: (time, how many turn up)
+        arrived: int = 0 # How many of those arrivals have happened
+        outtake: int = 0 # From a .adbas2: how many get off here
+        planned_on_board: int = 0 # From a .adbas2: how many it has on board on arrival
 
         def average_pax(self):
             return self.expected_passengers
