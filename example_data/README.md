@@ -20,6 +20,14 @@ To run the system on the example cache, from the base directory of the project:
 python main.py run --cache example_data/BRYL_20261209.adbas
 ```
 
+To run it with the passengers recorded in the `.adbas2` file instead:
+
+```bash
+python main.py run --cache example_data/BRYL_20261209_seed1.adbas2
+```
+
+As there is only one `.adbas2` file here, there is nothing to pass to `--typical`, so the agents and the deterministic allocator can see the real passenger numbers. See [Running with a `.adbas2` file](../README.md#running-with-a-adbas2-file).
+
 To build files like these for another operator, see the [`scripts` folder](../scripts/README.md).
 
 ## References

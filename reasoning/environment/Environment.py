@@ -11,6 +11,7 @@ class Environment(BaseModel):
     services: Dict[int, Service] # ID - Service
     trips: Dict[int, Trip] # ID - Trip
     current_time: datetime
+    pre_compute_demand: bool = False  # If true, the environment will assume it is using the new .adbas2 system.
 
     def find_buses_on_trips(self):
         organised_buses: Dict[int, List[Bus]] = {}

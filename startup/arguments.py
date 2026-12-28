@@ -16,7 +16,7 @@ def existing_directory(path: str) -> str:
     return path
 
 
-def existing_file(extension: str):
+def existing_file(extension: str | tuple[str, ...]):
     """Build an argparse type which accepts only existing files ending in `extension`."""
     def check(path: str) -> str:
         if not (path.endswith(extension) and os.path.isfile(path)):
@@ -29,9 +29,9 @@ def cache_file(path: str) -> str:
     """Like the cache prompt, allow a blank value (no cache) and an omitted .adbas extension."""
     if not path:
         return path
-    if not path.endswith(".adbas"):
-        path += ".adbas"
-    return existing_file(".adbas")(path)
+    if not path.endswith(('.adbas', '.adbas2')):
+        path += '.adbas'
+    return existing_file(('.adbas', '.adbas2'))(path)
 
 
 def iso_date(text: str) -> dict:
@@ -105,7 +105,8 @@ def _add_run_arguments(parser: argparse.ArgumentParser):
     run.add_argument("--allocator", choices=("agentic", "determ"), help="allocator to use")
     run.add_argument("--interface", choices=("cli", "simulator"), help="interface to use")
     run.add_argument("--seed", type=int, help="passenger generation seed (also used by simulation mode)")
-
+    run.add_argument('--typical', type=existing_directory, metavar='DIR',
+                     help='folder of other .adbas2 files whose average is what agents and the baseline expect')
 
 def _add_saving_arguments(parser: argparse.ArgumentParser):
     saving = parser.add_argument_group("saving a cache (run and cache modes)")

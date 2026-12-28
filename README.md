@@ -53,17 +53,35 @@ The `adbas2` option zips a `.adbas` cache and a `.adbas-simulation.json` file in
 
 To create these files in bulk, and especially if you want to build your own operator's `.adbas2` file, see the [`scripts` folder](scripts/README.md).
 
+## Running with a `.adbas2` file
+The `run` option accepts a `.adbas2` file wherever it accepts a `.adbas` cache, either with `--cache` or at the cache prompt (include the `.adbas2` extension, as `.adbas` is assumed otherwise). The operator and date are read from the file, so those in `config.yaml` do not have to match.
+
+The passengers then come from the file rather than being generated as the simulation runs:
+* Passengers arrive at each stop at the times recorded in the file.
+* The number getting off follows the file. If a full bus has left people behind, the same share of those on board gets off.
+* Random demand surges are turned off.
+* The seed still changes traffic delays, but not when passengers turn up. To run different passengers, use a `.adbas2` file built with a different seed.
+
+By default, the agents and the deterministic allocator expect exactly the number of passengers who will turn up, and a warning is printed. To stop this, pass `--typical DIR`, a folder of other `.adbas2` files. The expected number at each stop of each trip is then their average. The file being run is left out of the average if it is in that folder, and every other file must have the same trips and stops. There is no prompt for this, so it can only be given as an argument.
+
+```bash
+python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typical output/9-12/adbas2 --allocator determ --interface simulator
+```
+
+This example needs files for more than one seed, which the [`scripts` folder](scripts/README.md) can create.
+
 ## Command-line arguments
 To help with automating parts of ADBAS, a set of CLI arguments are provided. Every question asked at startup can instead be answered with an argument. Any question you do not answer is still asked, so if you would like a guided experience, simply run `python main.py`. Run `python main.py --help` for the full list of commands possible.
 
 | Argument | Answers |
 | --- | --- |
 | `run`, `cache`, `map-oa`, `stop-demand`, `simulation` or `adbas2` | The mode (given first, without `--`). |
-| `--cache FILE` / `--no-cache` | Which `.adbas` cache to load, if any (`run`). |
+| `--cache FILE` / `--no-cache` | Which `.adbas` or `.adbas2` file to load, if any (`run`). |
+| `--typical DIR` | Other `.adbas2` files whose average is the expected passenger numbers (`run` with a `.adbas2` file). |
 | `--save-cache DIR` / `--no-save-cache` | Whether and where to save fetched data as a cache (`run`; `cache` takes `--save-cache` only). |
 | `--allocator agentic\|determ` | Which allocator to use (`run`). |
 | `--interface cli\|simulator` | Which interface to use (`run`). |
-| `--seed N` | The passenger generation seed, for either interface or `simulation`. |
+| `--seed N` | The passenger generation seed, for either interface or `simulation`. It does not change the passengers of a `.adbas2` file. |
 | `--adbas FILE`, `--output-dir DIR` | The input cache and output directory (`map-oa`, `stop-demand`, `simulation`, `adbas2`). |
 | `--oa-csv FILE` | The Output Area file (`map-oa`). |
 | `--invert-polarity` / `--no-invert-polarity` | Whether to write one row per Output Area (`map-oa`). |
@@ -124,7 +142,7 @@ python main.py cache --date 2026-12-10 --save-cache example_data
 | `trip_distance` | `urban`, `rural` (`average_miles`, `bands`) | Share of local bus trips in each distance band, and the average distance (DfT National Travel Survey, tables NTS9916b and NTS0319d), for `simulation`. |
 | `simulation` | `default_seed` | Default passenger generation seed, used when none is entered in the simulator. |
 
-For example, to simulate a different operator on a different day, change `national_operator_code` and `date`, and set the `depot` coordinates to that operator's depot. Cache files (`.adbas`) are specific to an operator and date, so use a matching cache or leave the cache prompt blank to fetch fresh data.
+For example, to simulate a different operator on a different day, change `national_operator_code` and `date`, and set the `depot` coordinates to that operator's depot. Cache files (`.adbas`) are specific to an operator and date, so use a matching cache or leave the cache prompt blank to fetch fresh data. A `.adbas2` file sets the operator and date itself.
 
 All testing for ADBAS was performed using the Brylaine Travel operator, as defined as the default in `config.yaml`. `bustimes_importer/data` contains additional data regarding bus specifications in Brylaine's fleet on the chosen day of testing. A vehicle type missing from that file is imported as an `Unknown Bus` with typical dummy specifications, and a warning is printed. Consequently, if you change the operator, you may want to add its vehicle types to `bustimes_importer/data/additional_bus_specs.json`.
 
@@ -151,7 +169,7 @@ A number of file formats are used in the project. One of each can be found in `e
 * `.oa-adbas.csv` - A `.adbas-oa.csv` file, which is grouped by the `OA` column and not the Stop's column. This is used to determine the nearest Stop to each Output Area, and is only required when manually generating passenger demand files.
 * `.adbas-stop-demand.csv` - A CSV file containing the passenger demand value for each Stop across the day. This is used to generate the `.adbas-simulation.json` file, and is only required when manually generating passenger demand files. Computing it requires a `.adbas` and `.oa-adbas.csv` for the target and for each other environment.
 * `.adbas-simulation.json` - A JSON file containing, for each Calling Point of each trip, the passengers getting on in each minute of the 20 minutes leading up to departure (`passenger_flow`) and the number getting off (`outtake`).
-* `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run without a second prompt for the passenger demand file.
+* `.adbas2` - A cache file containing the contents of a `.adbas` file and a `.adbas-simulation.json` file, so that the simulation can be run on those passengers from a single file. See [Running with a `.adbas2` file](#running-with-a-adbas2-file).
 
 # AI Usage Declaration
 Generative AI was used in this project in the following ways:

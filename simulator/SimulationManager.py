@@ -79,7 +79,8 @@ class SimulationManager:
         current_time = self._environment.current_time
         time_salt = current_time.hour * 3600 + current_time.minute * 60 + current_time.second
         surge_rng = self.__rng(time_salt, SURGE_TRIGGER_SALT)
-        if surge_rng.random() < self.step_seconds / SURGE_INTERVAL_SECONDS:
+        if (not self._environment.pre_compute_demand and
+            surge_rng.random() < self.step_seconds / SURGE_INTERVAL_SECONDS):
             self.__issue_surge()
 
         self.sync()
@@ -130,7 +131,11 @@ class SimulationManager:
         now = self._environment.current_time
         for trip in self._environment.trips.values():
             for cp in trip.calling_points:
-                if not cp.released and cp.timestamp <= now:
+                if self._environment.pre_compute_demand:
+                    while cp.arrived < len(cp.arrivals) and cp.arrivals[cp.arrived][0] <= now:
+                        cp.waiting_passengers += cp.arrivals[cp.arrived][1]
+                        cp.arrived += 1
+                elif not cp.released and cp.timestamp <= now:
                     cp.released = True
                     cp.waiting_passengers += cp.drawn_passengers
 
@@ -214,6 +219,15 @@ class SimulationManager:
 
         return bus.current_stop_id != original_stop or len(queue) != original_queue_len
 
+    @staticmethod
+    def __recorded_set_downs(bus: Bus, calling_point) -> int:
+        """If a full bus left people behind, fewer are on board than the file planned, so set down the same share"""
+        if calling_point.planned_on_board == 0:
+            return 0
+        share = calling_point.outtake / calling_point.planned_on_board
+        on_board = int(bus.current_passengers)
+        return min(on_board, round(on_board * share))
+
     def _handle_stop_arrival(self, bus: Bus, calling_point, trip: Trip):
         stop_id = calling_point.stop.id
         stop = self._environment.stops.get(stop_id)
@@ -222,9 +236,12 @@ class SimulationManager:
 
         default_bus.emit(EventNames.DELAY_RECORDED, delay_seconds=bus.delay_seconds)
 
-        rng = self.__rng(bus.id, stop_id)
-        alight_fraction = rng.uniform(ALIGHT_FRACTION_MIN, ALIGHT_FRACTION_MAX)
-        bus.current_passengers = round(max(0.0, bus.current_passengers * (1.0 - alight_fraction)))
+        if self._environment.pre_compute_demand:
+            bus.current_passengers -= self.__recorded_set_downs(bus, calling_point)
+        else:
+            rng = self.__rng(bus.id, stop_id)
+            alight_fraction = rng.uniform(ALIGHT_FRACTION_MIN, ALIGHT_FRACTION_MAX)
+            bus.current_passengers = round(max(0.0, bus.current_passengers * (1.0 - alight_fraction)))
 
         remaining = bus.capacity - bus.current_passengers
         boarded = round(min(calling_point.waiting_passengers, remaining))
