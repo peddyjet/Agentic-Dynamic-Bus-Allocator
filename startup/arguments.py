@@ -103,7 +103,7 @@ def _add_run_arguments(parser: argparse.ArgumentParser):
     cache.add_argument("--cache", type=cache_file, metavar="FILE", help=".adbas cache file to load")
     cache.add_argument("--no-cache", dest="cache", action="store_const", const="",
                        help="fetch from the BusTimes API")
-    run.add_argument("--allocator", choices=("agentic", "determ"), help="allocator to use")
+    run.add_argument("--allocator", choices=("agentic", "determ", "zahedi"), help="allocator to use")
     run.add_argument("--interface", choices=("cli", "simulator", "headless"), help="interface to use")
     run.add_argument("--seed", type=int, help="passenger generation seed (also used by simulation mode)")
     run.add_argument('--typical', type=existing_directory, metavar='DIR',

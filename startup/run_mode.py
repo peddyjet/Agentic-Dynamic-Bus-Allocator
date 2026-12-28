@@ -12,6 +12,7 @@ from bustimes_importer.environment.BusTimesApiClient import BusTimesApiClient
 from bustimes_importer.environment.BusTimesBytesClient import BusTimesBytesClient
 from bustimes_importer.environment.BusTimesCachingClient import BusTimesCachingClient
 from bustimes_importer.environment.CacheWritingClient import CacheWritingClient
+from profiling.AdaptedZahediAllocator import AdaptedZahediAllocator
 from profiling.DeterministicBusAllocator import DeterministicBusAllocator
 from profiling.PerformanceProfiler import PerformanceProfiler
 from reasoning.DynamicBusAllocationFactory import DynamicBusAllocationFactory
@@ -119,7 +120,7 @@ def load_environment(args: argparse.Namespace, env_config: dict) -> Environment:
 
 def load_allocator(choice: str | None, model, environment: Environment):
     while True:
-        choice = choice or input("Please type 'agentic' or 'determ' to continue: ")
+        choice = choice or input("Please type 'agentic', 'determ' or 'zahedi' to continue: ")
         if choice == "agentic":
             # Create the agent orchestrator
             print("Loading Reasoning System... (4/4)")
@@ -130,6 +131,10 @@ def load_allocator(choice: str | None, model, environment: Environment):
             print("Loading Allocator... (4/4)")
             return DeterministicBusAllocator(AgentExposedData(environment=environment,
                                                               incident_store=IncidentStore(environment)))
+        if choice == "zahedi":
+            print("Loading Allocator... (4/4)")
+            return AdaptedZahediAllocator(AgentExposedData(environment=environment,
+                                                             incident_store=IncidentStore(environment)))
         print("Invalid option. Please try again.")
         print()
         choice = None
