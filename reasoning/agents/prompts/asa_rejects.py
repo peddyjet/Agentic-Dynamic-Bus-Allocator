@@ -3,6 +3,7 @@ from enum import Enum
 CAPACITY_ERROR_THRESHOLD = 0.5
 
 class ASAReject(Enum):
+    TripCancelled = "REJECT: Regards Trip {trip_id}. Trip {trip_id} has been cancelled, so no buses can be allocated to it. Please refuse to allocate any buses to this trip."
     BusWithdrawn = "REJECT: Regards Trip {trip_id}. Bus {bus_id} is withdrawn. Your allocation was therefore denied, and no trips were allocated. Please reallocate."
     BusDoesntExist = "REJECT: Regards Trip {trip_id}. Bus {bus_id} does not exist. Your allocation was therefore denied, and no trips were allocated. Please reallocate."
     BusTooSmall = "REJECT: Regards Trip {trip_id}. Bus {bus_id} has too low capacity. Your allocation was therefore denied, and no trips were allocated. Please reallocate."

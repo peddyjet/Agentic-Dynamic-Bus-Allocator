@@ -34,6 +34,7 @@ class ComputationalAgentInterface:
         self._ihsa_pool = ihsa_pool
         self._cra = cra
         self._deploy_lock = threading.Lock()
+        self._cancelled_trips = []
 
     """
     The following functions are used to interact with the agentic system, as a human or simulator.
@@ -49,7 +50,8 @@ class ComputationalAgentInterface:
         trips = [t.id for t in self._data.environment().trips.values()
                  if t.start_time(True) < time_threshold + self._data.environment().current_time
                  and t.end_time(True) > self._data.environment().current_time
-                 and t.id not in queued]
+                 and t.id not in queued
+                 and t.id not in self._cancelled_trips]
         if len(trips) == 0: return
         self._cra.allocate_bus(trips, self._data.environment().current_time)
 
@@ -96,6 +98,10 @@ class ComputationalAgentInterface:
         trip = self._data.environment().trips.get(trip_id)
         if trip is None:
             return IHSAReject.TripDoesntExist if not is_cra else CRAReject.TripDoesntExist
+
+        if trip_id in self._cancelled_trips:
+            return IHSAReject.TripCancelled if not is_cra else CRAReject.TripCancelled
+
         self._asa_pool.step(SimplifiedAllocationContext(trip_id=trip_id,
                                                         time=self._data.environment().current_time.isoformat(),
                                                         note=note))
@@ -127,7 +133,11 @@ class ComputationalAgentInterface:
         :param bus_id: The bus ID to deploy
         :param trip_id: The trip ID to deploy to
         """
+
         with self._deploy_lock:
+            if trip_id in self._cancelled_trips:
+                return ASAReject.TripCancelled, None
+
             validation = self.__validate_bus_allocation(bus_id, trip_id)
             if validation[0] is not None: return validation
 
@@ -199,6 +209,7 @@ class ComputationalAgentInterface:
             if trip_id in bus.current_trip_id_queue:
                 bus.current_trip_id_queue.remove(trip_id)
 
+        self._cancelled_trips.append(trip_id)
         default_bus.emit(EventNames.TRIP_CANCELLED, trip_id=trip_id)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
         return None

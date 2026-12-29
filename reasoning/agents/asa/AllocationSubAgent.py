@@ -135,6 +135,10 @@ class AllocationSubAgent(QueueAgent):
         reasons = []
         for bus_id in result.buses:
             error, error_trip = self.actuate_allox(bus_id, result.trip_id)
+            if error == ASAReject.TripCancelled:
+                # Nothing to reallocate, so the trip is dropped rather than retried
+                self._log_message(f"Dropping trip {result.trip_id}, as it has been cancelled")
+                break
             if error is not None:
                 self._log_message(f"Rejecting bus {bus_id} due to {error.name}")
                 reasons.append(str(error).format(bus_id=bus_id, trip_id=result.trip_id, conflicting_trip_id=error_trip))
