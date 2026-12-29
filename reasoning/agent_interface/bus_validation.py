@@ -45,7 +45,7 @@ def is_bus_valid(env : Environment, bus_id : int, trip_id : int):
             trip.start_time(True) < env.trips[i].start_time(True)
             for i in bus.current_trip_id_queue or [] if i in env.trips
         )
-        if is_first_trip and bus.current_stop_id is not None and env.current_time < trip.start_time(True):
+        if is_first_trip and bus.current_stop_id is not None:
             bus_position = env.stops.get(bus.current_stop_id)
             if bus_position is None:
                 raise IndexError("No stops were found. This should not happen.")
