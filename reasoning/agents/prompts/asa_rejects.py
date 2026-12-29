@@ -11,6 +11,8 @@ class ASAReject(Enum):
                    "This is not your fault. Please Reallocate.")
     CannotDeadrun = ("REJECT: Regards Trip {trip_id}. Bus {bus_id} cannot deadrun from trip {conflicting_trip_id} to trip {trip_id}, due to the distance between stops."
                      " Your allocation was therefore denied, and no trips were allocated. Please reallocate.")
+    CannotDeadrunToTrip = ("REJECT: Regards Trip {trip_id}. Bus {bus_id} cannot deadrun to trip {trip_id}, due to its distance from the trip start location."
+                           " Your allocation was therefore denied, and no trips were allocated. Please reallocate.")
 
     def __str__(self):
         return self.value

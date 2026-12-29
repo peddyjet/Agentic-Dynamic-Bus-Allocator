@@ -26,7 +26,7 @@ class ComputationalAgentInterface:
     Allocation Sub Agents (ASAs), acting as the endpoint for all calls to get buses allocated and for
     incident reporting.
     """
-    def __init__(self, 
+    def __init__(self,
                 data : AgentExposedData,
                 asa_pool : AgentPool[AllocationSubAgent, SimplifiedAllocationContext],
                 ihsa_pool : AgentPool[IncidentHandlingSubAgent, IncidentHandlingReferral],
@@ -47,7 +47,7 @@ class ComputationalAgentInterface:
         """
         queued = {i for b in self._data.environment().buses.values()
                   for i in (b.current_trip_id_queue or [])}
-        
+
         trips = [t.id for t in self._data.environment().trips.values()
                  if t.start_time(True) < time_threshold + self._data.environment().current_time
                  and t.end_time(True) > self._data.environment().current_time
@@ -119,7 +119,7 @@ class ComputationalAgentInterface:
         self._cra.send_log(report, self._data.environment().current_time, True)
 
     """
-    The following functions are used to interact with the environment, and are called by programmatic tools inside the 
+    The following functions are used to interact with the environment, and are called by programmatic tools inside the
     various agents.
     """
     def _deploy_bus(self, bus_id : int, trip_id : int):
@@ -204,7 +204,7 @@ class ComputationalAgentInterface:
         default_bus.emit(EventNames.TRIP_CANCELLED, trip_id=trip_id)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
         return None
-    
+
     def _add_log(self, incident : Incident):
         self._data.incident_store().add_incident(TimeStampedIncident(
             summary=incident.summary,
@@ -226,22 +226,23 @@ class ComputationalAgentInterface:
             :returns: None if the allocation is valid, otherwise an error message. This is given as a tuple, with the
             first element being the error message, and the second element being the conflicting trip ID, if any.
         """
-        
+
         bus = self._data.environment().buses.get(bus_id)
         if bus is None:
             return ASAReject.BusDoesntExist, None
 
         if len(bus.faults) > 0:
             return ASAReject.BusWithdrawn, None
-        
+
         trip = self._data.environment().trips.get(trip_id)
         if trip is None:
             raise IndexError("No trips were found. This should not happen at line 77.")
-        
+
         if bus.capacity < trip.average_passenger_loading() * CAPACITY_ERROR_THRESHOLD:
             return ASAReject.BusTooSmall, None
 
         if len(trip.calling_points) > 0:
+            # Runs checks for if a bus is interlining
             for queued_trip_id in bus.current_trip_id_queue:
                 queued_trip = self._data.environment().trips.get(queued_trip_id)
                 if queued_trip is None:
@@ -252,6 +253,22 @@ class ComputationalAgentInterface:
 
                 if not self.__validate_distance(queued_trip, trip):
                     return ASAReject.CannotDeadrun, queued_trip_id
+
+            # Runs checks for if the bus can get from where it is now to what would be its first trip
+            is_first_trip = all(
+                trip.start_time(True) < self._data.environment().trips[i].start_time(True)
+                for i in bus.current_trip_id_queue if i in self._data.environment().trips
+            )
+            if is_first_trip and bus.current_stop_id is not None and self._data.environment().current_time < trip.start_time(True):
+                bus_position = self._data.environment().stops.get(bus.current_stop_id)
+                if bus_position is None:
+                    raise IndexError("No stops were found. This should not happen at line 95.")
+
+                starting_calling_point = trip.calling_points[0]
+                if self._data.environment().current_time + timedelta(seconds=distance_calculator(bus_position, starting_calling_point.stop)) > trip.start_time(True):
+                    return ASAReject.CannotDeadrunToTrip, None
+
+
 
         return None, None
 
