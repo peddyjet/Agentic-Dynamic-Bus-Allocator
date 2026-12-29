@@ -211,3 +211,6 @@ Generative AI was used in this project in the following ways:
 * To generate the headless simulator interface, which was not part of the original project specification but was added to allow for automated testing and simulation of the system. The developer checked all parts of the code written, adding additional comments for clarity and to validate the code acts as intended.
 * To aid in the writing of commit messages, descriptions and pull request prose.
 * To aid in the creation of the example `.oa.csv` file, sourced manually from ONS data and verified by the developer. References for this may be found in the `example_data` README file.
+* To debug and validate the Adapted Zahedi allocator, to ensure it worked as intended and per the specifications of the original paper. The developer checked all parts of the code written and developed the routines to be validated by the AI, adding additional comments for clarity and to validate the code acts as intended.
+
+ADBAS agents were tested using `DeepSeek-V4.1-Flash-1214` and `GPT-5-Mini` models, with the latter being used as the default before its deprecation. Anthropic models such as `Opus 5.6` and `Sonnet 5.6` were used for all other purposes, excluding code autompletion conducted by GitHub Copilot.
