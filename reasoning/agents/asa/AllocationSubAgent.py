@@ -3,6 +3,7 @@ import random
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 from camel.models import BaseModelBackend
+from typing_extensions import Tuple
 from reasoning.agent_interface.bus_validation import is_bus_valid
 from reasoning.agents.QueueAgent import QueueAgent
 from reasoning.agents.ToolLimitedChatAgent import ToolLimitedChatAgent
@@ -92,8 +93,14 @@ class AllocationSubAgent(QueueAgent):
             arrival = free_at + timedelta(seconds=float(distance_calculator(position, trip.calling_points[0].stop)))
             return max(0.0, (arrival - trip.start_time(True)).total_seconds())
 
-        sorted_buckets = [(k, sorted(buses, key=lateness)) for k, buses in filtered_buckets if buses]
-        sorted_buckets.sort(key=lambda bucket: lateness(bucket[1][0]))
+        # Each entry is (bus, delay in seconds), so the agent can see how late each bus would be
+        timed_buckets = [(k, sorted(((bus, lateness(bus)) for bus in buses), key=lambda entry: entry[1]))
+                         for k, buses in filtered_buckets if buses]
+        timed_buckets.sort(key=lambda bucket: bucket[1][0][1])
+
+        # An unknown delay is sorted last, and given to the agent as null
+        sorted_buckets = [(k, [(bus, None if delay == float("inf") else round(delay)) for bus, delay in entries])
+                          for k, entries in timed_buckets]
 
 
         return AllocationContext(

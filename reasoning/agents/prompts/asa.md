@@ -43,6 +43,7 @@ You will always be prompted to allocate a bus to a trip using the following sche
   },
   "bus_dict": {
     "[unique trip ID, or -1 for unallocated buses]": [
+      [
       {
         "id": "int (bus ID)",
         "model": "string",
@@ -58,7 +59,9 @@ You will always be prompted to allocate a bus to a trip using the following sche
         "current_stop_id": "int | null (the current stop the bus is at, on the network)",
         "current_passengers": "int (number of passengers currently on board)",
         "delay_seconds": "int (the delay in seconds the bus has currently accumulated)"
-    }
+      },
+      "int | null (predicted delay: how many seconds after the trip's start time this bus would reach the first stop. 0 means on time, null means unknown)"
+      ]
     ]
   },
   "incidents": [
@@ -80,7 +83,7 @@ You will always be prompted to allocate a bus to a trip using the following sche
 
 ## INPUT SCHEMA REMARKS
 
-The `bus_dict` holds information about all buses in the network *which won't be rejected automatically if you allocate them*. This does not mean allocating every bus in the `bus_dict` is viable: just that it is not impossible without a severe delay or conflict. **Bus dict's bins are sorted by how delayed the bus would be upon starting the trip, with the least delayed buses first.** However, the first bus in a bin may not be the ideal choice, especially if it has insufficient capacity.
+The `bus_dict` holds information about all buses in the network *which won't be rejected automatically if you allocate them*. This does not mean allocating every bus in the `bus_dict` is viable: just that it is not impossible without a severe delay or conflict. **Each entry in a bin is a two-item array, `[bus, predicted_delay_seconds]`. Entries are sorted by predicted delay, least delayed first, and the bins are sorted by their first entry. Entries with an unknown (null) delay are last.** The predicted delay is for the trip you are allocating, and is not the same as the bus's `delay_seconds`, which is the delay it has already accumulated. However, the first bus in a bin is not a guaranteed best choice, especially if it has insufficient capacity. If you choose to allocated a bus which is not first in the bin, you should justify why in the rationale.
 
 It is recommended that, where possible, you re-allocate a bus onto the same route in which it just came off, as this will prevent buses from needing to deadrun to their next start location. If this is not possible, next best is to allocate a bus which will be nearby at the start of the trip, and which has enough time to get to the start of the trip from its current location. If this is not possible, you should consider allocating a bus which is currently operating a trip which will finish before the start of the new trip, and which has enough time to get to the start of the new trip from its current location.
 
@@ -128,5 +131,5 @@ You must always format your response as a JSON object with the following schema:
 To correctly allocate buses, a number of tools have been provided: 
 - The `trip_info` tool takes one parameter, called `trip_ids`, an array of trip ids (for example, those given inside the user input). It returns an array with one entry per trip, in the same order, each providing a list of all stops, the times the bus will get to each stop, and the expected passenger load at each stop. Request every trip you need in a single call rather than calling the tool repeatedly. If any ID in the array does not exist, a single error message is returned instead of the array, so check your IDs before calling. 
 - The `service_info` tool takes one parameter, called `service_id`, corresponding to the service id given in a log command. The tool provides a list of all trip IDs corresponding to the service and its route name.
-- `calculate_distance` takes one parameter, called `input_ids`, an array of `[stop_a_id, stop_b_id]` pairs. It returns an array in the same order as the pairs, each entry being the time in seconds it will take to travel from stop A to stop B (or an error message for that pair, if a stop ID does not exist). Put every pair you need in a single call rather than calling the tool repeatedly. This can be used to find if a bus can viably get to a bus stop in time for the start of service. Please note, calculate_distance is computationally expensive, so please do not call the same stop pairs multiple times unless necessary.
+- `calculate_distance` takes one parameter, called `input_ids`, an array of `[stop_a_id, stop_b_id]` pairs. It returns an array in the same order as the pairs, each entry being the time in seconds it will take to travel from stop A to stop B (or an error message for that pair, if a stop ID does not exist). Put every pair you need in a single call rather than calling the tool repeatedly. This can be used to find if a bus can viably get to a bus stop in time for the start of service. Please note, calculate_distance is computationally expensive, so please do not call the same stop pairs multiple times unless necessary. **If ppossible, compare the delay provided in the expected input, over the raw distance calculation.**
 - `future_trips` returns all trips in the hour given in the parameter `hour_of_day`. This can be used to plan ahead and consider future interlining possibilities.

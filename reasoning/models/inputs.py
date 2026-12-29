@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Tuple
 from pydantic import BaseModel
 from reasoning.models.bus import Bus
 from reasoning.models.incident import Incident, TimeStampedIncident
@@ -12,7 +12,7 @@ class SimplifiedAllocationContext(BaseModel):
 
 class AllocationContext(SimplifiedAllocationContext):
     trip_info: LLMFriendlyTrip
-    bus_dict: Dict[int, List[Bus]]
+    bus_dict: Dict[int, List[Tuple[Bus, Optional[int]]]] # (bus, seconds late to the trip's first stop)
     incidents: List[TimeStampedIncident]
 
 class IncidentHandlingContext(BaseModel):
