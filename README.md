@@ -207,6 +207,7 @@ Generative AI was used in this project in the following ways:
 * To maintain the README files for the project, including this one and the `scripts/README.md` file.
 * To aid in the startup system of the project, beyond what had been completed by the release of version `v1.0.0`.
 * To generate some of the Lua scripts present, which automate the creation of various ADBAS deliverables.
+* To generate the analysis scripts present, which aid in the summarisation of headless results files.
 * To aid in the creation and integration of the demand modelling system, which would otherwise have been a complex and time-consuming task despite not being the focus of the project. This includes the creation of subroutines and boilerplate, for which the developer then wrote the primary logic.
 * To generate the headless simulator interface, which was not part of the original project specification but was added to allow for automated testing and simulation of the system. The developer checked all parts of the code written, adding additional comments for clarity and to validate the code acts as intended.
 * To aid in the writing of commit messages, descriptions and pull request prose.
