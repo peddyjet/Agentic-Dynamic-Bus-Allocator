@@ -32,6 +32,7 @@ class AllocationSubAgent(QueueAgent):
 
         # Every rejection so far for each trip being allocated, as the agent itself is stateless
         self._rejections : Dict[int, List[str]] = {}
+        self._notes : Dict[int, Optional[str]] = {}
 
         # Events
         self.actuate_allox = None
@@ -39,6 +40,7 @@ class AllocationSubAgent(QueueAgent):
 
     def allocate_bus(self, trip_id: int, time: str, note=""):
         self._rejections.pop(trip_id, None)
+        self._notes[trip_id] = note
         return self.__request_allocation(trip_id, time, note)
 
     def __request_allocation(self, trip_id: int, time: str, note=""):
@@ -61,7 +63,9 @@ class AllocationSubAgent(QueueAgent):
             self._rejections.pop(trip_id)
             return None
 
-        return self.__request_allocation(trip_id, self._environment().current_time.isoformat(), "\n".join(history))
+        original = self._notes.get(trip_id)
+        notes = ([original] if original else []) + history
+        return self.__request_allocation(trip_id, self._environment().current_time.isoformat(), "\n".join(notes))
 
     def __get_prompt(self, trip_id: int, time: datetime, note=""):
         raw = self._environment().find_buses_on_trips()
