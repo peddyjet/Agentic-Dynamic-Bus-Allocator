@@ -3,6 +3,7 @@ import random
 from datetime import datetime
 from typing import Dict, List, Optional
 from camel.models import BaseModelBackend
+from reasoning.agent_interface.bus_validation import is_bus_valid
 from reasoning.agents.QueueAgent import QueueAgent
 from reasoning.agents.ToolLimitedChatAgent import ToolLimitedChatAgent
 from reasoning.agents.prompts.asa_rejects import ASAReject
@@ -61,14 +62,16 @@ class AllocationSubAgent(QueueAgent):
     def __get_prompt(self, trip_id: int, time: datetime, note=""):
         raw = self._environment().find_buses_on_trips()
         buckets = [(k, random.sample(v, len(v))) for k, v in raw.items()]
-        random.shuffle(buckets)
+        filtered_buckets = list(map(lambda x: (x[0],
+            list(filter(lambda bus: is_bus_valid(self._environment(), bus.id, trip_id)[0] is None, x[1]))), buckets))
+        random.shuffle(filtered_buckets)
         return AllocationContext(
             trip_id=trip_id,
             trip_info=self._environment().trips[trip_id].make_llm_friendly(),
             incidents=self._incidents().get_incidents(trip_id, time),
             note=note if note != "" else None,
             time=time.strftime("%H:%M"),
-            bus_dict=dict(buckets)
+            bus_dict=dict(filtered_buckets)
         )
 
     def __on_step_complete(self, _, result : AllocationResponse):
