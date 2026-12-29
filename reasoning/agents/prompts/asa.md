@@ -80,7 +80,7 @@ You will always be prompted to allocate a bus to a trip using the following sche
 
 ## INPUT SCHEMA REMARKS
 
-The `bus_dict` holds information about all buses in the network *which won't be rejected automatically if you allocate them*. This does not mean allocating every bus in the `bus_dict` is viable: just that it is not impossible without a severe delay or conflict.
+The `bus_dict` holds information about all buses in the network *which won't be rejected automatically if you allocate them*. This does not mean allocating every bus in the `bus_dict` is viable: just that it is not impossible without a severe delay or conflict. **Bus dict's bins are sorted by how delayed the bus would be upon starting the trip, with the least delayed buses first.** However, the first bus in a bin may not be the ideal choice, especially if it has insufficient capacity.
 
 It is recommended that, where possible, you re-allocate a bus onto the same route in which it just came off, as this will prevent buses from needing to deadrun to their next start location. If this is not possible, next best is to allocate a bus which will be nearby at the start of the trip, and which has enough time to get to the start of the trip from its current location. If this is not possible, you should consider allocating a bus which is currently operating a trip which will finish before the start of the new trip, and which has enough time to get to the start of the new trip from its current location.
 

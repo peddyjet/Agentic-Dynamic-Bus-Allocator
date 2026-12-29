@@ -1,6 +1,6 @@
 import json
 import random
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 from camel.models import BaseModelBackend
 from reasoning.agent_interface.bus_validation import is_bus_valid
@@ -8,11 +8,14 @@ from reasoning.agents.QueueAgent import QueueAgent
 from reasoning.agents.ToolLimitedChatAgent import ToolLimitedChatAgent
 from reasoning.agents.prompts.asa_rejects import ASAReject
 from reasoning.agents.prompts.system_messages import SYSTEM_MESSAGES
+from reasoning.agents.tools.distance_calculator import distance_calculator
 from reasoning.agents.tools.environment_tools import environment_tools
 from reasoning.environment.Environment import Environment
 from reasoning.models.agent_exposed_data import AgentExposedData
+from reasoning.models.bus import Bus
 from reasoning.models.inputs import AllocationContext
 from reasoning.models.responses import AllocationResponse
+from reasoning.models.timetabling import Trip
 
 MAX_REJECTIONS = 5
 
@@ -62,16 +65,44 @@ class AllocationSubAgent(QueueAgent):
     def __get_prompt(self, trip_id: int, time: datetime, note=""):
         raw = self._environment().find_buses_on_trips()
         buckets = [(k, random.sample(v, len(v))) for k, v in raw.items()]
+
+        # Only show valid buses
         filtered_buckets = list(map(lambda x: (x[0],
             list(filter(lambda bus: is_bus_valid(self._environment(), bus.id, trip_id)[0] is None, x[1]))), buckets))
-        random.shuffle(filtered_buckets)
+
+        # Sort each bucket by the magnitude of delay, so that the agent sees the best buses first
+        trip = self._environment().trips[trip_id]
+
+        def lateness(bus : Bus) -> float:
+            env = self._environment()
+            earlier = [env.trips[i] for i in bus.current_trip_id_queue or []
+                       if i in env.trips and env.trips[i].start_time(True) < trip.start_time(True)]
+            if earlier:
+                # Busy: it leaves from where its previous trip ends
+                last = max(earlier, key=lambda t: t.end_time(True))
+                free_at = last.end_time(True) + timedelta(seconds=bus.delay_seconds)
+                position = last.calling_points[-1].stop
+            elif bus.current_stop_id is not None:
+                # Idle: it leaves now, from where it is
+                free_at = env.current_time
+                position = env.stops[bus.current_stop_id]
+            else:
+                return float("inf")  # position unknown, so list it last
+
+            arrival = free_at + timedelta(seconds=float(distance_calculator(position, trip.calling_points[0].stop)))
+            return max(0.0, (arrival - trip.start_time(True)).total_seconds())
+
+        sorted_buckets = [(k, sorted(buses, key=lateness)) for k, buses in filtered_buckets if buses]
+        sorted_buckets.sort(key=lambda bucket: lateness(bucket[1][0]))
+
+
         return AllocationContext(
             trip_id=trip_id,
             trip_info=self._environment().trips[trip_id].make_llm_friendly(),
             incidents=self._incidents().get_incidents(trip_id, time),
             note=note if note != "" else None,
             time=time.strftime("%H:%M"),
-            bus_dict=dict(filtered_buckets)
+            bus_dict=dict(sorted_buckets)
         )
 
     def __on_step_complete(self, _, result : AllocationResponse):
