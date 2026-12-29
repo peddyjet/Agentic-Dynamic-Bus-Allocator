@@ -76,6 +76,16 @@ class AllocationSubAgent(QueueAgent):
 
     def __on_step_complete(self, _, result : AllocationResponse):
         if result.cancel:
+            # As this is an ASA, it is constrained by what it is allowed to cancel.
+            # A safety or legal cancellation stands even if a bus is available
+            if not result.safety_cancel and any(is_bus_valid(self._environment(), bus_id, result.trip_id)[0] is None
+                                                for bus_id in self._environment().buses):
+                error = ASAReject.ImproperCancellation
+                self._log_message(f"Rejecting cancellation due to {error.name}")
+                self.reject(result.trip_id, [str(error).format(trip_id=result.trip_id, bus_id=None)])
+                return
+
+            # In this scenario, we are sure the trip is eligible for cancellation
             error : Optional[ASAReject] = self.cancel_trip(result.trip_id)
             if error is not None:
                 self._log_message(f"Rejecting cancellation due to {error.name}")

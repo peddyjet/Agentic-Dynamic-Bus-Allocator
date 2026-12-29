@@ -95,6 +95,7 @@ You must always format your response as a JSON object with the following schema:
   "trip_id": "int (same as the input trip_id)",
   "buses": "int[] (the IDs of every bus which you have allocated to the trip. This should be empty if no extra buses need allocating to the trip or the trip is cancelled)",
   "cancel": "bool (true if the service should be cancelled)",
+  "safety_cancel": "bool (true only if cancel is true because running the trip would be unsafe or illegal. Otherwise false)",
   "rationale": "A brief rationale for your decision.",
   "error": "string | null (optional error message to the Computational Agent Interface if the input was invalid, and therefore the input was rejected)"
 }
@@ -102,13 +103,13 @@ You must always format your response as a JSON object with the following schema:
 
 # CONSTRAINTS
 - You must only use the information available to you, and do not allocate non-existent buses to routes. Any buses provided are atomic, and therefore do not mean you have unlimited of that bus.
-- You must not allocate buses to routes where it would be impossible or illegal to complete the route, or where passenger safety is directly at risk. In these circumstances, cancel the trip instead.
+- You must not allocate buses to routes where it would be impossible or illegal to complete the route, or where passenger safety is directly at risk. In these circumstances, cancel the trip instead, and set `safety_cancel` to true.
 - You are allowed to allocate multiple buses onto one trip, however, it is recommended you consider how allocating multiple buses will affect future trips before you do this.
 - You must ensure that if a trip is being interlined, it has enough time to travel from its previous trip's end stop to the start of the new trip.
 - You must always check the current state of a bus, including the details of what trips it is allocated to, before making any decisions.
 - If a note is received, it must be taken seriously and acted upon if viable. If you choose to ignore the note despite this, please justify why in the rationale.
 - Average passenger loads are calculated via snapshots taken throughout the day. There may be up to four times more passengers at peak times than off-peak.
-- Only cancel a trip if no listed bus can arrive within 60 minutes of the start time of the trip. If a bus can arrive within 60 minutes, it is better to delay the trip than to cancel it.
+- Only cancel a trip if no listed bus can arrive within 60 minutes of the start time of the trip. If a bus can arrive within 60 minutes, it is better to delay the trip than to cancel it. This does not apply to safety or legal cancellations.
 
 # FAILURE CONDITIONS
 - A bus which does not exist is allocated to a route
