@@ -4,21 +4,20 @@ from typing import List, Dict
 import asyncio
 from events.event_bus import default_bus
 from events.EventNames import EventNames
+from reasoning.agent_interface.bus_validation import is_bus_valid
 from reasoning.agents.QueueAgent import QueueAgent
 from reasoning.agents.AgentPool import AgentPool
 from reasoning.agents.asa.AllocationSubAgent import AllocationSubAgent
 from reasoning.agents.cra.CentralReasoningAgent import CentralReasoningAgent
 from reasoning.agents.ihsa.IncidentHandlingSubAgent import IncidentHandlingSubAgent
-from reasoning.agents.prompts.asa_rejects import CAPACITY_ERROR_THRESHOLD, ASAReject
+from reasoning.agents.prompts.asa_rejects import ASAReject
 from reasoning.agents.prompts.cra_rejects import CRAReject
 from reasoning.agents.prompts.ihsa_rejects import IHSAReject
 from reasoning.environment.IncidentStore import IncidentStore
 from reasoning.models.agent_exposed_data import AgentExposedData
+from reasoning.models.bus import Bus
 from reasoning.models.incident import Incident, TimeStampedIncident
 from reasoning.models.inputs import SimplifiedAllocationContext, IncidentHandlingReferral
-from reasoning.agents.tools.distance_calculator import distance_calculator
-from reasoning.models.timetabling import Trip
-
 
 class ComputationalAgentInterface:
     """
@@ -26,7 +25,7 @@ class ComputationalAgentInterface:
     Allocation Sub Agents (ASAs), acting as the endpoint for all calls to get buses allocated and for
     incident reporting.
     """
-    def __init__(self, 
+    def __init__(self,
                 data : AgentExposedData,
                 asa_pool : AgentPool[AllocationSubAgent, SimplifiedAllocationContext],
                 ihsa_pool : AgentPool[IncidentHandlingSubAgent, IncidentHandlingReferral],
@@ -36,6 +35,7 @@ class ComputationalAgentInterface:
         self._ihsa_pool = ihsa_pool
         self._cra = cra
         self._deploy_lock = threading.Lock()
+        self._cancelled_trips = []
 
     """
     The following functions are used to interact with the agentic system, as a human or simulator.
@@ -47,11 +47,12 @@ class ComputationalAgentInterface:
         """
         queued = {i for b in self._data.environment().buses.values()
                   for i in (b.current_trip_id_queue or [])}
-        
+
         trips = [t.id for t in self._data.environment().trips.values()
                  if t.start_time(True) < time_threshold + self._data.environment().current_time
                  and t.end_time(True) > self._data.environment().current_time
-                 and t.id not in queued]
+                 and t.id not in queued
+                 and t.id not in self._cancelled_trips]
         if len(trips) == 0: return
         self._cra.allocate_bus(trips, self._data.environment().current_time)
 
@@ -98,6 +99,10 @@ class ComputationalAgentInterface:
         trip = self._data.environment().trips.get(trip_id)
         if trip is None:
             return IHSAReject.TripDoesntExist if not is_cra else CRAReject.TripDoesntExist
+
+        if trip_id in self._cancelled_trips:
+            return IHSAReject.TripCancelled if not is_cra else CRAReject.TripCancelled
+
         self._asa_pool.step(SimplifiedAllocationContext(trip_id=trip_id,
                                                         time=self._data.environment().current_time.isoformat(),
                                                         note=note))
@@ -119,7 +124,7 @@ class ComputationalAgentInterface:
         self._cra.send_log(report, self._data.environment().current_time, True)
 
     """
-    The following functions are used to interact with the environment, and are called by programmatic tools inside the 
+    The following functions are used to interact with the environment, and are called by programmatic tools inside the
     various agents.
     """
     def _deploy_bus(self, bus_id : int, trip_id : int):
@@ -129,7 +134,11 @@ class ComputationalAgentInterface:
         :param bus_id: The bus ID to deploy
         :param trip_id: The trip ID to deploy to
         """
+
         with self._deploy_lock:
+            if trip_id in self._cancelled_trips:
+                return ASAReject.TripCancelled, None
+
             validation = self.__validate_bus_allocation(bus_id, trip_id)
             if validation[0] is not None: return validation
 
@@ -168,20 +177,31 @@ class ComputationalAgentInterface:
             return IHSAReject.TripDoesntExist
         if not bus.current_trip_id_queue or trip_id not in bus.current_trip_id_queue:
             return IHSAReject.BusNotOnTrip
+        if self.__is_carrying(bus, trip_id):
+            return IHSAReject.BusHasPassengers
         bus.current_trip_id_queue.remove(trip_id)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
         return None
 
-    def _withdraw_bus(self, bus_id : int):
+    def _withdraw_bus(self, bus_id : int, emergency : bool = False):
         """
             Removes a bus from passenger service, based off a decision made by an IHSA.
+            A bus with passengers on board finishes its current trip first, unless it is an emergency.
             :param bus_id: The bus ID to relieve
+            :param emergency: Whether nobody can safely stay on board
             :returns: None if the removal is valid, otherwise an error message.
         """
         bus = self._data.environment().buses.get(bus_id)
         if bus is None:
             return IHSAReject.BusDoesntExist
-        bus.current_trip_id_queue = []
+        current_trip_id = bus.current_trip_id_queue[0] if bus.current_trip_id_queue else None
+        carrying = self.__is_carrying(bus, current_trip_id)
+        if carrying and not emergency:
+            bus.current_trip_id_queue = [current_trip_id]
+        else:
+            if carrying:
+                self.__set_down(bus, current_trip_id)
+            bus.current_trip_id_queue = []
         bus.faults.append(self._data.environment().current_time.isoformat() +
                           " Bus withdrawn by IHSA. Expires in 24 hours from the time of withdrawal.")
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
@@ -198,13 +218,52 @@ class ComputationalAgentInterface:
             return IHSAReject.TripDoesntExist
 
         for bus in self._data.environment().buses.values():
-            if trip_id in bus.current_trip_id_queue:
+            if self.__is_carrying(bus, trip_id):
+                self.__set_down(bus, trip_id)
+            if trip_id in (bus.current_trip_id_queue or []):
                 bus.current_trip_id_queue.remove(trip_id)
 
+        self._cancelled_trips.append(trip_id)
         default_bus.emit(EventNames.TRIP_CANCELLED, trip_id=trip_id)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
         return None
-    
+
+    def trip_has_passengers(self, trip_id : int):
+        """
+            Whether any bus is carrying passengers for a trip.
+            :param trip_id: The trip ID to check
+        """
+        return any(self.__is_carrying(bus, trip_id) for bus in self._data.environment().buses.values())
+
+    @staticmethod
+    def __is_carrying(bus : Bus, trip_id : int):
+        """
+            A bus is carrying for a trip if that trip is first in its queue and it has passengers on board.
+        """
+        return bool(bus.current_trip_id_queue) and bus.current_trip_id_queue[0] == trip_id \
+            and round(bus.current_passengers) > 0
+
+    def __set_down(self, bus : Bus, trip_id : int):
+        """
+            Makes everyone get off at the last stop the bus called at on the trip, to wait for another bus.
+            :param bus: The bus to empty
+            :param trip_id: The trip ID the bus is carrying passengers for
+        """
+        environment = self._data.environment()
+        called_at = [cp for cp in environment.trips[trip_id].calling_points
+                     if bus.id in cp.served_by and not environment.stops[cp.stop.id].is_depot]
+        if not called_at:
+            return  # The bus has not called anywhere on this trip, so there is nowhere to set down
+
+        cp = called_at[-1]
+        count = round(bus.current_passengers)
+        cp.waiting_passengers += count
+        cp.set_down += count
+        bus.current_passengers = 0.0
+        default_bus.emit(EventNames.LOG_MESSAGE, source="CAI",
+                         message=f"Set down {count} passenger(s) from bus {bus.reg_plate} (ID {bus.id}) at "
+                                 f"{cp.stop.name} (Stop ID {cp.stop.id}) on trip {trip_id}")
+
     def _add_log(self, incident : Incident):
         self._data.incident_store().add_incident(TimeStampedIncident(
             summary=incident.summary,
@@ -226,34 +285,7 @@ class ComputationalAgentInterface:
             :returns: None if the allocation is valid, otherwise an error message. This is given as a tuple, with the
             first element being the error message, and the second element being the conflicting trip ID, if any.
         """
-        
-        bus = self._data.environment().buses.get(bus_id)
-        if bus is None:
-            return ASAReject.BusDoesntExist, None
-
-        if len(bus.faults) > 0:
-            return ASAReject.BusWithdrawn, None
-        
-        trip = self._data.environment().trips.get(trip_id)
-        if trip is None:
-            raise IndexError("No trips were found. This should not happen at line 77.")
-        
-        if bus.capacity < trip.average_passenger_loading() * CAPACITY_ERROR_THRESHOLD:
-            return ASAReject.BusTooSmall, None
-
-        if len(trip.calling_points) > 0:
-            for queued_trip_id in bus.current_trip_id_queue:
-                queued_trip = self._data.environment().trips.get(queued_trip_id)
-                if queued_trip is None:
-                    continue
-
-                if queued_trip.start_time(True) < trip.end_time(True) and queued_trip.end_time(True) > trip.start_time(True):
-                    return ASAReject.BusConflict, queued_trip_id
-
-                if not self.__validate_distance(queued_trip, trip):
-                    return ASAReject.CannotDeadrun, queued_trip_id
-
-        return None, None
+        return is_bus_valid(self._data.environment(), bus_id, trip_id)
 
     def get_system_status(self):
         """
@@ -265,21 +297,3 @@ class ComputationalAgentInterface:
             {self._cra.get_name(): self._cra, **self._asa_pool.demand_all_agents(), **self._ihsa_pool.demand_all_agents()}
 
         return {agent_name: agent.queue_size() for agent_name, agent in agents.items()}
-
-    @staticmethod
-    def __validate_distance(trip_a : Trip, trip_b : Trip):
-        """
-        Finds if it is viable to deadrun between two trips, based on the travel time between their starts and finishes.
-        This is the same travel time agents are given by calculate_distance.
-        :param trip_a: The first trip to check
-        :param trip_b: The second trip to check
-        :return true if it is viable, false otherwise
-        """
-        sooner = trip_a if trip_a.start_time(True) < trip_b.start_time(True) else trip_b
-        later = trip_a if trip_a.end_time(True) > trip_b.end_time(True) else trip_b
-
-        a = sooner.calling_points[-1].stop
-        b = later.calling_points[0].stop
-
-        time_diff = later.start_time(True) - sooner.end_time(True)
-        return timedelta(seconds=float(distance_calculator(a, b))) <= time_diff

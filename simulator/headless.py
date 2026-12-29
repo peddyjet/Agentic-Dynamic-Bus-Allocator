@@ -96,6 +96,7 @@ def summarise_trip(trip: Trip, buses: list[dict[str, Any]], cancelled: bool) -> 
         "boarded": turned_up - left_behind - no_bus,
         "left_behind": left_behind,
         "no_bus": no_bus,
+        "set_down": sum(cp.set_down for cp in trip.calling_points),
         "buses": buses,
     }
 
@@ -141,6 +142,7 @@ async def run_headless(args: argparse.Namespace, config: dict[str, Any], model: 
     cancelled: set[int] = set()
     failures: list[str] = []
     agent_log: list[dict[str, str]] = []
+    steps: list[dict[str, Any]] = []
     started = datetime.now()
 
     # Open the log and call files.
@@ -177,7 +179,13 @@ async def run_headless(args: argparse.Namespace, config: dict[str, Any], model: 
             """Logs a cancelled trip, so that it can be reported in the results."""
             cancelled.add(trip_id)
 
-        # Subscribe to the event bus, so that every log message and trip cancellation is recorded
+        def note_step(agent: str, duration_ms: float):
+            """Records how long a step took, so that it can be reported in the results."""
+            steps.append({"agent": agent, "seconds": round(duration_ms / 1000, 3),
+                          "simulated_time": environment.current_time.isoformat()})
+
+        # Subscribe to the event bus, so that every log message, trip cancellation and step is recorded
+        default_bus.subscribe(EventNames.STEP_COMPLETE, note_step)
         default_bus.subscribe(EventNames.LOG_MESSAGE, record)
         default_bus.subscribe(EventNames.TRIP_CANCELLED, note_cancelled)
         simulation = RecordingSimulationManager(environment, cai, seed)
@@ -243,15 +251,18 @@ async def run_headless(args: argparse.Namespace, config: dict[str, Any], model: 
             "tokens": tokens.totals,
         },
         "totals": {
-            **{key: sum(trip[key] for trip in trips) for key in ("turned_up", "boarded", "left_behind", "no_bus")},
+            **{key: sum(trip[key] for trip in trips) for key in ("turned_up", "boarded", "left_behind", "no_bus", "set_down")},
             "trips_cancelled": len(cancelled),
             "trips_without_a_bus": sum(1 for trip in trips if not trip["buses"]),
             "interlines": profiler.get_interline_count(),
             "mean_delay_seconds": round(delays.mean, 1),
             "max_delay_seconds": round(delays.max, 1),
+            "delay_sum_seconds": profiler.get_delay_sum(),
+            "delays_recorded": delays.count,
         },
         "incidents": [incident.model_dump() for incident in cai.get_incident_store().get_incidents()],
         "agent_log": agent_log,
+        "steps": steps,
         "trips": trips,
     }
 

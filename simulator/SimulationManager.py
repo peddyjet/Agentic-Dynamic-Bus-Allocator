@@ -17,7 +17,7 @@ Only traffic is used in ADBAS2, and even then only for the purposes of generatin
 """
 MAX_LOADING_HISTORY = 20
 ALLOCATION_INTERVAL = timedelta(minutes=10)
-ALLOCATION_LOOKAHEAD = timedelta(hours=1)
+ALLOCATION_LOOKAHEAD = timedelta(hours=1, minutes=30)
 LOADING_SNAPSHOT_INTERVAL = timedelta(hours=1)
 SURGE_INTERVAL_SECONDS = 7200.0
 INITIAL_LOADING_SAMPLES = 5
@@ -233,7 +233,7 @@ class SimulationManager:
         drive_seconds = distance_calculator(self._environment.stops[stop_id], trip.calling_points[0].stop)
         late_seconds = (current_time - trip.start_time(as_date=True)).total_seconds() + drive_seconds
         bus.delay_seconds = max(0.0, float(late_seconds))
-    
+
     @staticmethod
     def __recorded_set_downs(bus: Bus, calling_point) -> int:
         """If a full bus left people behind, fewer are on board than the file planned, so set down the same share"""
@@ -291,7 +291,8 @@ class SimulationManager:
         for cp in trip.calling_points:
             if cp.timestamp + delay > now:
                 break
-            if not cp.served:
+            if bus.id not in cp.served_by:
+                cp.served_by.add(bus.id)
                 cp.served = True
                 self._handle_stop_arrival(bus, cp, trip)
 

@@ -32,7 +32,7 @@ class DynamicBusAllocationFactory:
         ]
         asa_pool = (
             AgentPool[AllocationSubAgent, SimplifiedAllocationContext](agents=asa_agents,
-                             step_function=lambda agent, props: agent.allocate_bus(props.trip_id, props.time)))
+                             step_function=lambda agent, props: agent.allocate_bus(props.trip_id, props.time, props.note)))
 
         # Instantiate IHSA Pool
         ihsa_agents = [
@@ -59,6 +59,7 @@ class DynamicBusAllocationFactory:
             asa.actuate_allox = cai._deploy_bus
             asa.cra_report = cai._cra_report
             asa.cancel_trip = cai._cancel_trip
+            asa.trip_has_passengers = cai.trip_has_passengers
             asa.on_step_complete_handlers.append(self.__on_step_complete)
 
         ## IHSA

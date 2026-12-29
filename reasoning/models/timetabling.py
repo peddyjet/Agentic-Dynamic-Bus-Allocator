@@ -2,7 +2,7 @@ from datetime import datetime
 import numpy as np
 from pydantic import BaseModel
 from reasoning.models.network_graph import StopNode
-from typing import List, Tuple
+from typing import List, Set, Tuple
 
 class Service(BaseModel):
     id: int
@@ -28,7 +28,9 @@ class Trip(BaseModel):
         expected_passengers: float = 0.0
         drawn_passengers: int = 0
         released: bool = False # If the bus should have already left this stop
-        served: bool = False # If the bus has served this stop
+        served: bool = False # If any bus has served this stop
+        served_by: Set[int] = set() # IDs of the buses which have served this stop
+        set_down: int = 0 # How many were made to get off here before their destination
         waiting_passengers: float = 0.0
         arrivals: List[Tuple[datetime, int]] = [] # From a .adbas2: (time, how many turn up)
         arrived: int = 0 # How many of those arrivals have happened

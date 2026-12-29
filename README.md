@@ -86,7 +86,7 @@ python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typic
 ```
 
 Three files are written, named after `--out`:
-* The `.json` file holds the settings of the run (including the file's hash, the model, the seed and the git commit), totals such as passengers boarded and left behind, trips cancelled and delays, the incidents, the agent log, and a summary of each trip with the buses that served it.
+* The `.json` file holds the settings of the run (including the file's hash, the model, the seed and the git commit), totals such as passengers boarded and left behind, trips cancelled and delays, the incidents, the agent log, and a summary of each trip with the buses that served it. `steps` lists each completed allocator step, with its `agent`, how many `seconds` it took and the `simulated_time`. In `totals`, `delay_sum_seconds` and `delays_recorded` are the sum and number of the recorded delays. See the [analysis scripts](scripts/README.md#analysis---summarising-results-files) to summarise these.
 * The `.log` file holds the agent log, one line per message.
 * The `.calls.jsonl` file holds what was sent to the model and what it replied, one line per request.
 
@@ -157,7 +157,7 @@ python main.py cache --date 2026-12-10 --save-cache example_data
 
 | Section | Key | Purpose |
 | --- | --- | --- |
-| `model` | `platform`, `type` | The reasoning LLM, given as the names of `camel.types.ModelPlatformType` and `ModelType` members (default `OPENAI` / `GPT_5_MINI`). If `type` is not a `ModelType` member name, it is passed to the provider as a raw model name (e.g. `deepseek-chat`). If you change platform, set the matching API key in `.env`. |
+| `model` | `platform`, `type` | The reasoning LLM, given as the names of `camel.types.ModelPlatformType` and `ModelType` members (default `DEEPSEEK` / `deepseek-flash`). If `type` is not a `ModelType` member name, it is passed to the provider as a raw model name (e.g. `deepseek-chat`). If you change platform, set the matching API key in `.env`. |
 | `model` | `context_window` | Optional context window of the model in tokens. Only needed for models camel does not list (otherwise camel logs `Unknown model ... context window size not defined` and assumes ~1 billion tokens, so it never trims history). |
 | `model` | `request_options` | Optional extra request parameters merged into every model call. The default disables DeepSeek's thinking mode, which fails with `reasoning_content must be passed back` errors because camel does not return it. Remove for other providers. |
 | `environment` | `national_operator_code` | Four-character BODS operator code whose buses and trips are imported (default `BRYL`, Brylaine Travel). |
@@ -193,7 +193,7 @@ python main.py
 # File Formats
 A number of file formats are used in the project. One of each can be found in `example_data`. These are described below:
 * `.adbas` - A cache file containing the environment for a given operator and date. This is created by the `cache` option in `main.py`, and is loaded when running the simulation. It contains all buses, trips, stops, and timetables for the operator on that day.
-* `.oa.csv` - A CSV file in the format `OA|URB_RUR|X|Y|POP` meaning `ONS Output Area | Urban/Rural | X coordinate | Y coordinate | Population`. This is used to define the population distribution for the simulation. The default file is `example_data\Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv`, which contains the population distribution for the UK. **This must be created manually, as it is heavily dependent on ONS data and the area being simulated.**
+* `.oa.csv` - A CSV file in the format `OA|URB_RUR|X|Y|POP` meaning `ONS Output Area | Urban/Rural | X coordinate | Y coordinate | Population`. This is used to define the population distribution for the simulation. The default file is `example_data\Lincs-OA-Coords-Rurality-Population-Simplified.oa.csv`, which contains the population distribution for Lincolnshire. **This must be created manually, as it is heavily dependent on ONS data and the area being simulated.**
 * `.adbas-oa.csv` - A CSV file containing a mapping of Stops to ONS Output Areas. This is used to determine the urban density at each Stop, and is only required when manually generating passenger demand files.
 * `.oa-adbas.csv` - A `.adbas-oa.csv` file, which is grouped by the `OA` column and not the Stop's column. This is used to determine the nearest Stop to each Output Area, and is only required when manually generating passenger demand files.
 * `.adbas-stop-demand.csv` - A CSV file containing the passenger demand value for each Stop across the day. This is used to generate the `.adbas-simulation.json` file, and is only required when manually generating passenger demand files. Computing it requires a `.adbas` and `.oa-adbas.csv` for the target and for each other environment.
@@ -207,10 +207,11 @@ Generative AI was used in this project in the following ways:
 * To maintain the README files for the project, including this one and the `scripts/README.md` file.
 * To aid in the startup system of the project, beyond what had been completed by the release of version `v1.0.0`.
 * To generate some of the Lua scripts present, which automate the creation of various ADBAS deliverables.
+* To generate the analysis scripts present, which aid in the summarisation of headless results files.
 * To aid in the creation and integration of the demand modelling system, which would otherwise have been a complex and time-consuming task despite not being the focus of the project. This includes the creation of subroutines and boilerplate, for which the developer then wrote the primary logic.
 * To generate the headless simulator interface, which was not part of the original project specification but was added to allow for automated testing and simulation of the system. The developer checked all parts of the code written, adding additional comments for clarity and to validate the code acts as intended.
 * To aid in the writing of commit messages, descriptions and pull request prose.
 * To aid in the creation of the example `.oa.csv` file, sourced manually from ONS data and verified by the developer. References for this may be found in the `example_data` README file.
 * To debug and validate the Adapted Zahedi allocator, to ensure it worked as intended and per the specifications of the original paper. The developer checked all parts of the code written and developed the routines to be validated by the AI, adding additional comments for clarity and to validate the code acts as intended.
 
-ADBAS agents were tested using `DeepSeek-V4.1-Flash-1214` and `GPT-5-Mini` models, with the latter being used as the default before its deprecation. Anthropic models such as `Opus 5.6` and `Sonnet 5.6` were used for all other purposes, excluding code autompletion conducted by GitHub Copilot.
+ADBAS agents were tested using `DeepSeek-V4.1-Flash-1214` and `GPT-5-Mini` models, with the latter being used as the default before its deprecation. Anthropic models such as `Opus 5.6` and `Sonnet 5.6` were used for all other purposes, excluding code autocompletion conducted by GitHub Copilot.
