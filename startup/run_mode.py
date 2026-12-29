@@ -42,7 +42,7 @@ async def run_system(args: argparse.Namespace):
     model = load_model(config["model"])
 
     environment = load_environment(args, config["environment"])
-    allocator = load_allocator(args.allocator, model, environment)
+    allocator = load_allocator(args.allocator, model, environment, config["environment"].get("hub_name"))
     profiler = PerformanceProfiler(environment, allocator)
 
     print("Loading finished!\n")
@@ -118,7 +118,7 @@ def load_environment(args: argparse.Namespace, env_config: dict) -> Environment:
     return environment
 
 
-def load_allocator(choice: str | None, model, environment: Environment):
+def load_allocator(choice: str | None, model, environment: Environment, hub_name: str | None):
     while True:
         choice = choice or input("Please type 'agentic', 'determ' or 'zahedi' to continue: ")
         if choice == "agentic":
@@ -133,8 +133,10 @@ def load_allocator(choice: str | None, model, environment: Environment):
                                                               incident_store=IncidentStore(environment)))
         if choice == "zahedi":
             print("Loading Allocator... (4/4)")
+            if not hub_name:
+                raise ValueError("The Zahedi allocator needs environment.hub_name in config.yaml.")
             return AdaptedZahediAllocator(AgentExposedData(environment=environment,
-                                                             incident_store=IncidentStore(environment)))
+                                                             incident_store=IncidentStore(environment)), hub_name)
         print("Invalid option. Please try again.")
         print()
         choice = None

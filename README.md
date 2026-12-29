@@ -141,6 +141,7 @@ Any of its values can also be overridden from the command line. An override appl
 | `--operator CODE` | `environment.national_operator_code` |
 | `--date YYYY-MM-DD` | `environment.date` |
 | `--depot LAT LON` | `environment.depot` |
+| `--hub-name NAME` | `environment.hub_name` |
 | `--max-distance MILES` | `mapping.max_distance_miles` |
 | `--default-seed N` | `simulation.default_seed` |
 | `--yearly-urban-rides RIDES` | `demand.yearly_urban_rides` |
@@ -162,6 +163,7 @@ python main.py cache --date 2026-12-10 --save-cache example_data
 | `environment` | `national_operator_code` | Four-character BODS operator code whose buses and trips are imported (default `BRYL`, Brylaine Travel). |
 | `environment` | `date` (`year`, `month`, `day`) | The day of operation to simulate. Timetables, buses and trips are fetched for this date. |
 | `environment` | `depot` (`latitude`, `longitude`) | The depot location buses start from and return to. |
+| `environment` | `hub_name` | The Zahedi allocator's hub: every stop whose name starts with this (default `Boston Bus Station`). |
 | `mapping` | `max_distance_miles` | The furthest a stop and Output Area can be apart and still be linked by `map-oa` (default `1.0`). |
 | `demand` | `yearly_urban_rides`, `yearly_rural_rides` | Bus rides per person per year in urban and rural areas, for computing demand (default `19.6` and `12.2`). |
 | `demand` | `monday_multiplier` to `sunday_multiplier` | Demand multiplier for each day of the week, for `simulation`. |

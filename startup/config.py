@@ -17,6 +17,7 @@ CONFIG_OVERRIDES = {
     "operator": ("environment", "national_operator_code"),
     "date": ("environment", "date"),
     "depot": ("environment", "depot"),
+    "hub_name": ("environment", "hub_name"),
     "max_distance": ("mapping", "max_distance_miles"),
     "default_seed": ("simulation", "default_seed"),
     "yearly_urban_rides": ("demand", "yearly_urban_rides"),

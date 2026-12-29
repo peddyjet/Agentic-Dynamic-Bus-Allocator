@@ -186,6 +186,7 @@ def _add_config_overrides(parser: argparse.ArgumentParser):
     overrides.add_argument("--date", type=iso_date, metavar="YYYY-MM-DD", help="environment.date")
     overrides.add_argument("--depot", type=float, nargs=2, action=DepotAction, metavar=("LAT", "LON"),
                            help="environment.depot")
+    overrides.add_argument("--hub-name", metavar="NAME", help="environment.hub_name")
     overrides.add_argument("--max-distance", type=float, metavar="MILES", help="mapping.max_distance_miles")
     overrides.add_argument("--default-seed", type=int, metavar="N", help="simulation.default_seed")
     overrides.add_argument("--yearly-urban-rides", type=float, metavar="RIDES", help="demand.yearly_urban_rides")

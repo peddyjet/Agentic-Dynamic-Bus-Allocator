@@ -20,6 +20,7 @@ environment:
   depot:
     latitude: 52.952328          # where buses start/finish the day
     longitude: -0.045051
+  hub_name: Boston Bus Station   # the Zahedi allocator's hub: stops whose names start with this
 
 # Linking stops to Output Areas (the map-oa mode).
 mapping:
