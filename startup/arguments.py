@@ -103,7 +103,7 @@ def _add_run_arguments(parser: argparse.ArgumentParser):
     cache.add_argument("--cache", type=cache_file, metavar="FILE", help=".adbas cache file to load")
     cache.add_argument("--no-cache", dest="cache", action="store_const", const="",
                        help="fetch from the BusTimes API")
-    run.add_argument("--allocator", choices=("agentic", "determ"), help="allocator to use")
+    run.add_argument("--allocator", choices=("agentic", "determ", "zahedi"), help="allocator to use")
     run.add_argument("--interface", choices=("cli", "simulator", "headless"), help="interface to use")
     run.add_argument("--seed", type=int, help="passenger generation seed (also used by simulation mode)")
     run.add_argument('--typical', type=existing_directory, metavar='DIR',
@@ -186,6 +186,7 @@ def _add_config_overrides(parser: argparse.ArgumentParser):
     overrides.add_argument("--date", type=iso_date, metavar="YYYY-MM-DD", help="environment.date")
     overrides.add_argument("--depot", type=float, nargs=2, action=DepotAction, metavar=("LAT", "LON"),
                            help="environment.depot")
+    overrides.add_argument("--hub-name", metavar="NAME", help="environment.hub_name")
     overrides.add_argument("--max-distance", type=float, metavar="MILES", help="mapping.max_distance_miles")
     overrides.add_argument("--default-seed", type=int, metavar="N", help="simulation.default_seed")
     overrides.add_argument("--yearly-urban-rides", type=float, metavar="RIDES", help="demand.yearly_urban_rides")

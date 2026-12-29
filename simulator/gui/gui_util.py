@@ -32,5 +32,7 @@ def find_relevant_icon(name: str):
         return "mdi.shield-alert"
     elif re.match("ASA", upper):
         return "mdi.bus-clock"
+    elif re.match("ZAHEDI", upper):
+        return "mdi.sitemap"
     else:
         return "mdi.account"

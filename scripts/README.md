@@ -118,7 +118,7 @@ lua scripts/manyheadless.lua --files output/9-12/adbas2/*.adbas2 --typical outpu
 | Argument | Meaning |
 | --- | --- |
 | `--files` | The `.adbas2` files to run. |
-| `--allocator` | `agentic` or `determ`. |
+| `--allocator` | `agentic`, `determ` or `zahedi`. |
 | `--out` | The output directory. |
 | `--typical` | Optional. Passed to every run, so all the files must have the same trips and stops as those in it. Run one date at a time when using it. |
 | `--stop-at` | Optional. Passed to every run. |
