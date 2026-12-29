@@ -15,6 +15,7 @@ from reasoning.agents.prompts.cra_rejects import CRAReject
 from reasoning.agents.prompts.ihsa_rejects import IHSAReject
 from reasoning.environment.IncidentStore import IncidentStore
 from reasoning.models.agent_exposed_data import AgentExposedData
+from reasoning.models.bus import Bus
 from reasoning.models.incident import Incident, TimeStampedIncident
 from reasoning.models.inputs import SimplifiedAllocationContext, IncidentHandlingReferral
 
@@ -176,20 +177,31 @@ class ComputationalAgentInterface:
             return IHSAReject.TripDoesntExist
         if not bus.current_trip_id_queue or trip_id not in bus.current_trip_id_queue:
             return IHSAReject.BusNotOnTrip
+        if self.__is_carrying(bus, trip_id):
+            return IHSAReject.BusHasPassengers
         bus.current_trip_id_queue.remove(trip_id)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
         return None
 
-    def _withdraw_bus(self, bus_id : int):
+    def _withdraw_bus(self, bus_id : int, emergency : bool = False):
         """
             Removes a bus from passenger service, based off a decision made by an IHSA.
+            A bus with passengers on board finishes its current trip first, unless it is an emergency.
             :param bus_id: The bus ID to relieve
+            :param emergency: Whether nobody can safely stay on board
             :returns: None if the removal is valid, otherwise an error message.
         """
         bus = self._data.environment().buses.get(bus_id)
         if bus is None:
             return IHSAReject.BusDoesntExist
-        bus.current_trip_id_queue = []
+        current_trip_id = bus.current_trip_id_queue[0] if bus.current_trip_id_queue else None
+        carrying = self.__is_carrying(bus, current_trip_id)
+        if carrying and not emergency:
+            bus.current_trip_id_queue = [current_trip_id]
+        else:
+            if carrying:
+                self.__set_down(bus, current_trip_id)
+            bus.current_trip_id_queue = []
         bus.faults.append(self._data.environment().current_time.isoformat() +
                           " Bus withdrawn by IHSA. Expires in 24 hours from the time of withdrawal.")
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
@@ -206,13 +218,51 @@ class ComputationalAgentInterface:
             return IHSAReject.TripDoesntExist
 
         for bus in self._data.environment().buses.values():
-            if trip_id in bus.current_trip_id_queue:
+            if self.__is_carrying(bus, trip_id):
+                self.__set_down(bus, trip_id)
+            if trip_id in (bus.current_trip_id_queue or []):
                 bus.current_trip_id_queue.remove(trip_id)
 
         self._cancelled_trips.append(trip_id)
         default_bus.emit(EventNames.TRIP_CANCELLED, trip_id=trip_id)
         default_bus.emit(EventNames.ENVIRONMENT_CHANGED)
         return None
+
+    def trip_has_passengers(self, trip_id : int):
+        """
+            Whether any bus is carrying passengers for a trip.
+            :param trip_id: The trip ID to check
+        """
+        return any(self.__is_carrying(bus, trip_id) for bus in self._data.environment().buses.values())
+
+    @staticmethod
+    def __is_carrying(bus : Bus, trip_id : int):
+        """
+            A bus is carrying for a trip if that trip is first in its queue and it has passengers on board.
+        """
+        return bool(bus.current_trip_id_queue) and bus.current_trip_id_queue[0] == trip_id \
+            and round(bus.current_passengers) > 0
+
+    def __set_down(self, bus : Bus, trip_id : int):
+        """
+            Makes everyone get off at the last stop the bus called at on the trip, to wait for another bus.
+            :param bus: The bus to empty
+            :param trip_id: The trip ID the bus is carrying passengers for
+        """
+        environment = self._data.environment()
+        called_at = [cp for cp in environment.trips[trip_id].calling_points
+                     if bus.id in cp.served_by and not environment.stops[cp.stop.id].is_depot]
+        if not called_at:
+            return  # The bus has not called anywhere on this trip, so there is nowhere to set down
+
+        cp = called_at[-1]
+        count = round(bus.current_passengers)
+        cp.waiting_passengers += count
+        cp.set_down += count
+        bus.current_passengers = 0.0
+        default_bus.emit(EventNames.LOG_MESSAGE, source="CAI",
+                         message=f"Set down {count} passenger(s) from bus {bus.reg_plate} (ID {bus.id}) at "
+                                 f"{cp.stop.name} (Stop ID {cp.stop.id}) on trip {trip_id}")
 
     def _add_log(self, incident : Incident):
         self._data.incident_store().add_incident(TimeStampedIncident(

@@ -16,6 +16,9 @@ class ASAReject(Enum):
                            " Your allocation was therefore denied, and no trips were allocated. Please reallocate.")
     ImproperCancellation = ("REJECT: Regards Trip {trip_id}. You attempted to cancel a trip that has eligible buses available. Your cancellation was therefore denied, and no trips were allocated. Please reallocate. "
                             "If you are cancelling because running the trip would be unsafe or illegal, cancel again with safety_cancel set to true.")
+    TripUnderWay = ("REJECT: Regards Trip {trip_id}. Trip {trip_id} is carrying passengers, so it cannot be cancelled. Your cancellation was therefore denied, and no trips were allocated. "
+                    "If there is no suitable extra bus, answer with cancel set to false and no buses. "
+                    "If running the trip would be unsafe or illegal, cancel again with safety_cancel set to true.")
 
     def __str__(self):
         return self.value

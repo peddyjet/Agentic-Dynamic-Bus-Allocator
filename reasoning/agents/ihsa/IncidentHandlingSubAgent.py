@@ -97,7 +97,7 @@ class IncidentHandlingSubAgent(QueueAgent):
         @FunctionTool
         def remove_bus(bus_id: int, trip_id : int):
             """
-            Relives a bus from the trip_id specified.
+            Relives a bus from the trip_id specified. This is refused if the bus has passengers on board for that trip.
 
             :param bus_id: ID of the bus to be relieved from the trip.
             :param trip_id: ID of the trip to remove the bus from.
@@ -106,22 +106,24 @@ class IncidentHandlingSubAgent(QueueAgent):
 
             self._log_message(f"Invoked remove_bus with bus_id {bus_id} and trip_id {trip_id}")
             err = self.remove_bus(bus_id, trip_id)
-            if err is not None: return str(err).format(bus_id=bus_id)
+            if err is not None: return str(err).format(bus_id=bus_id, trip_id=trip_id)
             return "Success"
         return remove_bus
 
     def __withdraw_bus_tool(self):
         @FunctionTool
-        def withdraw_bus(bus_id: int):
+        def withdraw_bus(bus_id: int, emergency: bool = False):
             """
-            Withdraws a bus from the network for the rest of the day. This automatically relieves it from all its trips.
+            Withdraws a bus from the network for the rest of the day. This automatically relieves it from all its trips,
+            except that a bus with passengers on board finishes its current trip first, unless emergency is true.
 
             :param bus_id: ID of the bus to be withdrawn from the network.
+            :param emergency: Use only when nobody can safely stay on board. Everyone is set down at the last stop called at.
             :return: A generic success message if everything went well, otherwise an error message.
             """
 
-            self._log_message(f"Invoked withdraw_bus with bus_id {bus_id}")
-            err = self.withdraw_bus(bus_id)
+            self._log_message(f"Invoked withdraw_bus with bus_id {bus_id} and emergency {emergency}")
+            err = self.withdraw_bus(bus_id, emergency)
             if err is not None: return str(err).format(bus_id=bus_id)
             return "Success"
         return withdraw_bus

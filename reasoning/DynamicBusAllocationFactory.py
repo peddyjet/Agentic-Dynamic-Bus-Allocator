@@ -59,6 +59,7 @@ class DynamicBusAllocationFactory:
             asa.actuate_allox = cai._deploy_bus
             asa.cra_report = cai._cra_report
             asa.cancel_trip = cai._cancel_trip
+            asa.trip_has_passengers = cai.trip_has_passengers
             asa.on_step_complete_handlers.append(self.__on_step_complete)
 
         ## IHSA

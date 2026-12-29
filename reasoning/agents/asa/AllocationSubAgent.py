@@ -37,6 +37,7 @@ class AllocationSubAgent(QueueAgent):
         # Events
         self.actuate_allox = None
         self.cancel_trip = None
+        self.trip_has_passengers = None
 
     def allocate_bus(self, trip_id: int, time: str, note=""):
         self._rejections.pop(trip_id, None)
@@ -118,6 +119,12 @@ class AllocationSubAgent(QueueAgent):
 
     def __on_step_complete(self, _, result : AllocationResponse):
         if result.cancel:
+            if not result.safety_cancel and self.trip_has_passengers(result.trip_id):
+                error = ASAReject.TripUnderWay
+                self._log_message(f"Rejecting cancellation due to {error.name}")
+                self.reject(result.trip_id, [str(error).format(trip_id=result.trip_id, bus_id=None)])
+                return
+
             # As this is an ASA, it is constrained by what it is allowed to cancel.
             # A safety or legal cancellation stands even if a bus is available
             if not result.safety_cancel and any(is_bus_valid(self._environment(), bus_id, result.trip_id)[0] is None

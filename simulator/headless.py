@@ -96,6 +96,7 @@ def summarise_trip(trip: Trip, buses: list[dict[str, Any]], cancelled: bool) -> 
         "boarded": turned_up - left_behind - no_bus,
         "left_behind": left_behind,
         "no_bus": no_bus,
+        "set_down": sum(cp.set_down for cp in trip.calling_points),
         "buses": buses,
     }
 
@@ -243,7 +244,7 @@ async def run_headless(args: argparse.Namespace, config: dict[str, Any], model: 
             "tokens": tokens.totals,
         },
         "totals": {
-            **{key: sum(trip[key] for trip in trips) for key in ("turned_up", "boarded", "left_behind", "no_bus")},
+            **{key: sum(trip[key] for trip in trips) for key in ("turned_up", "boarded", "left_behind", "no_bus", "set_down")},
             "trips_cancelled": len(cancelled),
             "trips_without_a_bus": sum(1 for trip in trips if not trip["buses"]),
             "interlines": profiler.get_interline_count(),
