@@ -86,7 +86,7 @@ python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typic
 ```
 
 Three files are written, named after `--out`:
-* The `.json` file holds the settings of the run (including the file's hash, the model, the seed and the git commit), totals such as passengers boarded and left behind, trips cancelled and delays, the incidents, the agent log, and a summary of each trip with the buses that served it.
+* The `.json` file holds the settings of the run (including the file's hash, the model, the seed and the git commit), totals such as passengers boarded and left behind, trips cancelled and delays, the incidents, the agent log, and a summary of each trip with the buses that served it. `steps` lists each completed allocator step, with its `agent`, how many `seconds` it took and the `simulated_time`. In `totals`, `delay_sum_seconds` and `delays_recorded` are the sum and number of the recorded delays. See the [analysis scripts](scripts/README.md#analysis---summarising-results-files) to summarise these.
 * The `.log` file holds the agent log, one line per message.
 * The `.calls.jsonl` file holds what was sent to the model and what it replied, one line per request.
 

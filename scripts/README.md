@@ -125,3 +125,15 @@ lua scripts/manyheadless.lua --files output/9-12/adbas2/*.adbas2 --typical outpu
 | `--log` | Optional. One or more `HH:MM=MESSAGE`, each in quotes and without double quotes inside. All are sent in every run. |
 
 Results are named after the file and the allocator, such as `BRYL_20261209_seed1_determ.json`. A run whose results are already there and usable is skipped, so the command can be repeated after a failure. Results which are not usable are never overwritten: they are listed at the end, and you can move or delete them to run that file again. The names do not include `--typical`, `--stop-at`, `--log` or the model, so use a different `--out` when you change any of those.
+
+## `analysis/` - summarising results files
+Both scripts take a glob of headless results `.json` files, in quotes, and pool them. Neither loads a model. They stop if a file has no `steps`, such as one made before steps were recorded. Agents are grouped by role, so `ASA_0` to `ASA_3` are all `ASA`.
+
+```bash
+python scripts/analysis/steps_summary.py "results/9-12/*.json"
+python scripts/analysis/count_failures.py "results/9-12/*.json"
+```
+
+`steps_summary.py` prints the number of steps and their median, 95th percentile and longest time in seconds, for each role.
+
+`count_failures.py` counts rejected buses and cancellations, rejected IHSA tool calls, tool limits, agent errors (retries apart from giving up) and trips given up on, from each file's agent log. Each count is shown out of that role's steps, with a 95% Wilson interval, or alone if it is more than the steps. Only completed steps are counted, and one step can have several rejections, so these are rates per step rather than the share of steps which failed. `BusConflict` is listed separately, as it is two agents choosing a bus at once rather than a model error. It also saves up to 100 ASA answers, sampled with a fixed seed, to `rationales_to_check.txt` in the current directory, replacing any already there.
