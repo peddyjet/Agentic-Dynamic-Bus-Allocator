@@ -16,6 +16,8 @@ def generate_demand(environment: Environment, seed: int):
             stop = environment.stops[cp.stop.id]
             cp.released = False
             cp.served = False
+            cp.served_by = set()
+            cp.set_down = 0
             cp.waiting_passengers = 0.0
             cp.arrived = 0
             if environment.pre_compute_demand:

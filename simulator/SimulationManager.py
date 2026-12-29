@@ -291,7 +291,8 @@ class SimulationManager:
         for cp in trip.calling_points:
             if cp.timestamp + delay > now:
                 break
-            if not cp.served:
+            if bus.id not in cp.served_by:
+                cp.served_by.add(bus.id)
                 cp.served = True
                 self._handle_stop_arrival(bus, cp, trip)
 
