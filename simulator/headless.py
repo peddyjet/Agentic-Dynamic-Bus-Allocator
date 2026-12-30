@@ -171,7 +171,7 @@ async def run_headless(args: argparse.Namespace, config: dict[str, Any], model: 
             _ = log_file.write(line + "\n")
             log_file.flush()
             agent_log.append({"time": environment.current_time.isoformat(), "agent": source, "message": message})
-            if "giving up" in message:  # An agent failed every attempt, usually because of the API
+            if message.startswith("Agent error, giving up"):  # An agent failed every attempt, usually because of the API
                 failures.append(line)
                 print(line)
 
