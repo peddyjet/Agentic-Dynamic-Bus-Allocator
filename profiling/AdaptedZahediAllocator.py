@@ -47,8 +47,9 @@ class AdaptedZahediAllocator:
     penalties are the cost of a trip being left unallocated.
 
     Traditionally, this is solved at dispatch time. However, to keep its constraints fair
-    with that of ADBAS, we will be allocating it ten minutes prior, based off the prediction of where the bus
-    will be at dispatch time. The first two hours of buses will be allocated to trips by capacity-fit alone
+    with that of ADBAS, we will be allocating it ahead of time, based off the prediction of where the bus
+    will be at dispatch time. How far ahead is set by lookahead, in minutes: 10 for 'zahedi', or 90 for
+    'zahedi-90-lookahead', the same as the simulator asks of ADBAS. The first two hours of buses will be allocated to trips by capacity-fit alone
     (among the buses which can get there on time),
     to prevent the allocator from being starved of buses at the beginning of the day.
 
@@ -62,11 +63,12 @@ class AdaptedZahediAllocator:
         - If no buses are perfectly suitable, then allow for innapropriate capacity buses. If still impossible, cancel the route outright.
 
     Limitation: unlike Zahedi et al., hub departures are solved using only the trips which are due for
-    allocation (after the first two hours, those leaving within ten minutes). The allocator does not look
-    ahead to later departures, so it never holds a bus back for a future trip.
+    allocation (after the first two hours, those leaving within the lookahead which have not yet been
+    allocated). It does not look beyond them, so it never holds a bus back for a later trip. A longer
+    lookahead commits buses earlier, rather than re-solving trips which already have one.
     """
 
-    def __init__(self, data: AgentExposedData, hub_name: str):
+    def __init__(self, data: AgentExposedData, hub_name: str, lookahead: float):
         self._data = data
         self._hub_name = hub_name  # environment.hub_name in config.yaml
 
@@ -81,6 +83,7 @@ class AdaptedZahediAllocator:
         self._assigned_trips: Dict[int, List[int]] = {}
         self._cancelled_trip_ids: set[int] = set()
         self._pending_trips = 0  # Shown in the system status
+        self._lookahead = lookahead
 
     def _get_trips_in_time_window(self, time_threshold: timedelta) -> List[Trip]:
         """
@@ -98,12 +101,12 @@ class AdaptedZahediAllocator:
         time = self._data.environment().current_time
 
         # The time threshold is the time window before the allocations in which ADBAS would want.
-        # Zahedi's allocator is designed to allocate buses at dispatch time, but ADBAS allocates buses an hour prior to dispatch time.
-        # This is likely already ten minutes before, so we will treat the actual time delta as 10 minutes, UNLESS its the first few trips of the day.
+        # Zahedi's allocator is designed to allocate buses at dispatch time, but ADBAS is asked to allocate 90 minutes ahead.
+        # So time_threshold is ignored in favour of this allocator's own lookahead, UNLESS its the first few trips of the day.
         if time - self._earliest_trip_start < timedelta(hours=START_UP_GRACE):
             trips_required = self._get_trips_in_time_window(timedelta(hours=START_UP_GRACE))
         else:
-            trips_required = self._get_trips_in_time_window(timedelta(minutes=10))
+            trips_required = self._get_trips_in_time_window(timedelta(minutes=self._lookahead))
 
         self.allocate_buses([t.id for t in trips_required])
 
@@ -378,7 +381,7 @@ class AdaptedZahediAllocator:
         pass
 
     async def wait_for_agents(self) -> None:
-        pass 
+        pass
 
     def get_incident_store(self) -> IncidentStore:
         return self._data.incident_store()  # The interfaces need a store to run
