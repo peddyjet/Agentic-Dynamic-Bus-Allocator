@@ -120,7 +120,7 @@ def load_environment(args: argparse.Namespace, env_config: dict) -> Environment:
 
 def load_allocator(choice: str | None, model, environment: Environment, hub_name: str | None):
     while True:
-        choice = choice or input("Please type 'agentic', 'determ' or 'zahedi' to continue: ")
+        choice = choice or input("Please type 'agentic', 'determ', 'zahedi' or 'zahedi-90-lookahead' to continue: ")
         if choice == "agentic":
             # Create the agent orchestrator
             print("Loading Reasoning System... (4/4)")
@@ -131,12 +131,13 @@ def load_allocator(choice: str | None, model, environment: Environment, hub_name
             print("Loading Allocator... (4/4)")
             return DeterministicBusAllocator(AgentExposedData(environment=environment,
                                                               incident_store=IncidentStore(environment)))
-        if choice == "zahedi":
+        if choice == "zahedi" or choice == "zahedi-90-lookahead":
             print("Loading Allocator... (4/4)")
             if not hub_name:
                 raise ValueError("The Zahedi allocator needs environment.hub_name in config.yaml.")
             return AdaptedZahediAllocator(AgentExposedData(environment=environment,
-                                                             incident_store=IncidentStore(environment)), hub_name)
+                                                             incident_store=IncidentStore(environment)), hub_name,
+                                                            90 if choice == "zahedi-90-lookahead" else 10)
         print("Invalid option. Please try again.")
         print()
         choice = None

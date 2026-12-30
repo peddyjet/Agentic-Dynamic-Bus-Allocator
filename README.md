@@ -79,7 +79,7 @@ python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typic
 
 The simulation moves in one minute steps, as in the simulator window, and waits for the allocator to finish working before each next step. It ends once the last trip is due to have ended and no bus has trips left to run, or at the time given with `--stop-at`.
 
-`--log` sends a message to the agents at a set time, for example to report an incident, and can be repeated. The deterministic and Zahedi allocators ignore these messages. Times are `HH:MM` on the day in the file, where hours of 24 and over fall on the next day (`25:00` is 1am), and every `--log` time must be before `--stop-at`.
+`--log` sends a message to the agents at a set time, for example to report an incident, and can be repeated. The deterministic and both Zahedi allocators ignore these messages. Times are `HH:MM` on the day in the file, where hours of 24 and over fall on the next day (`25:00` is 1am), and every `--log` time must be before `--stop-at`.
 
 ```bash
 python main.py run --cache output/9-12/adbas2/BRYL_20261209_seed1.adbas2 --typical output/9-12/adbas2 --allocator agentic --interface headless --out results/breakdown.json --log "08:30=A bus has broken down" --stop-at 12:00
@@ -103,7 +103,7 @@ To help with automating parts of ADBAS, a set of CLI arguments are provided. Eve
 | `--cache FILE` / `--no-cache` | Which `.adbas` or `.adbas2` file to load, if any (`run`). |
 | `--typical DIR` | Other `.adbas2` files whose average is the expected passenger numbers (`run` with a `.adbas2` file). |
 | `--save-cache DIR` / `--no-save-cache` | Whether and where to save fetched data as a cache (`run`; `cache` takes `--save-cache` only). |
-| `--allocator agentic\|determ\|zahedi` | Which allocator to use (`run`). |
+| `--allocator agentic\|determ\|zahedi\|zahedi-90-lookahead` | Which allocator to use (`run`). `zahedi` allocates trips 10 minutes ahead and `zahedi-90-lookahead` 90 minutes ahead, except in the first two hours of the day, when both allocate 2 hours ahead. |
 | `--interface cli\|simulator\|headless` | Which interface to use (`run`). |
 | `--seed N` | The passenger generation seed, for any interface or `simulation`. It does not change the passengers of a `.adbas2` file. |
 | `--out FILE` | The `.json` file to save results to (`run` with `--interface headless`). |
@@ -163,7 +163,7 @@ python main.py cache --date 2026-12-10 --save-cache example_data
 | `environment` | `national_operator_code` | Four-character BODS operator code whose buses and trips are imported (default `BRYL`, Brylaine Travel). |
 | `environment` | `date` (`year`, `month`, `day`) | The day of operation to simulate. Timetables, buses and trips are fetched for this date. |
 | `environment` | `depot` (`latitude`, `longitude`) | The depot location buses start from and return to. |
-| `environment` | `hub_name` | The Zahedi allocator's hub: every stop whose name starts with this (default `Boston Bus Station`). |
+| `environment` | `hub_name` | The Zahedi allocators' hub: every stop whose name starts with this (default `Boston Bus Station`). |
 | `mapping` | `max_distance_miles` | The furthest a stop and Output Area can be apart and still be linked by `map-oa` (default `1.0`). |
 | `demand` | `yearly_urban_rides`, `yearly_rural_rides` | Bus rides per person per year in urban and rural areas, for computing demand (default `19.6` and `12.2`). |
 | `demand` | `monday_multiplier` to `sunday_multiplier` | Demand multiplier for each day of the week, for `simulation`. |

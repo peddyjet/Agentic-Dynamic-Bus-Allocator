@@ -5,7 +5,7 @@ local logs = {}    -- List of HH:MM=MESSAGE, sent to every run
 local options = {} -- The single-valued arguments
 local script_dir = arg[0]:match("^(.*[/\\])") or "./" -- Folder this script is in
 
-local usage = "Usage: lua manyheadless.lua --files file1.adbas2 file2.adbas2 ... --allocator agentic|determ|zahedi " ..
+local usage = "Usage: lua manyheadless.lua --files file1.adbas2 file2.adbas2 ... --allocator agentic|determ|zahedi|zahedi-90-lookahead " ..
     "--out output_directory [--typical directory] [--stop-at HH:MM] [--log HH:MM=MESSAGE ...] " ..
     "[--adbas path_to_adbas_script]\n" ..
     "Results are named after each file and the allocator. Runs which already have good results are skipped."
@@ -40,8 +40,9 @@ end
 local allocator = options["allocator"]
 if #files == 0 then
     fail("No .adbas2 files specified.")
-elseif allocator ~= "agentic" and allocator ~= "determ" and allocator ~= "zahedi" then
-    fail("--allocator must be agentic, determ or zahedi.")
+elseif allocator ~= "agentic" and allocator ~= "determ" and allocator ~= "zahedi"
+    and allocator ~= "zahedi-90-lookahead" then
+    fail("--allocator must be agentic, determ, zahedi or zahedi-90-lookahead.")
 elseif not options["out"] then
     fail("No output directory specified.")
 end
